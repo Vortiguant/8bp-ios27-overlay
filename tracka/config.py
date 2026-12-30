@@ -1,0 +1,161 @@
+"""CLI configuration and small shared timing helpers for Track A."""
+from __future__ import annotations
+
+import argparse
+import math
+from dataclasses import dataclass, field
+from typing import Sequence
+
+import numpy as np
+
+STAGES = ("capture", "calibrate", "detect", "solve", "draw")
+
+
+@dataclass
+class Config:
+    source: str
+    show: bool = True
+    win32: bool = True
+    max_frames: int = 0
+    stats_json: str = ""
+    calib_quad: str = ""
+    debug: bool = False
+    save: str = ""
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python -m tracka.main",
+        description="Track A pool assistant: capture -> calibrate -> detect -> solve -> overlay.",
+    )
+    parser.add_argument(
+        "--source",
+        required=True,
+        metavar="SPEC",
+        help="video source: 'file:<path>', 'dshow:<idx>', or a bare file path",
+    )
+    parser.add_argument("--headless", action="store_true", help="run the pipeline without any window")
+    parser.add_argument(
+        "--no-win32",
+        action="store_true",
+        help="do not use the Win32 layered overlay; use the cv2.imshow window instead",
+    )
+    parser.add_argument(
+        "--max-frames",
+        type=int,
+        default=0,
+        metavar="N",
+        help="stop after N frames (0 = run until source ends or Ctrl+C)",
+    )
+    parser.add_argument(
+        "--stats",
+        default="",
+        metavar="OUT.json",
+        help="write per-stage timing stats and the last shot as JSON",
+    )
+    parser.add_argument(
+        "--save",
+        default="",
+        metavar="OUT.mp4",
+        help="write the annotated video stream to this file",
+    )
+    parser.add_argument(
+        "--quad",
+        default="",
+        metavar='"x1,y1;x2,y2;x3,y3;x4,y4"',
+        help="manual calibration quad (image px, order TL,TR,BR,BL); overrides auto calibration",
+    )
+    parser.add_argument("--debug", action="store_true", help="pass debug=True to the detector")
+    return parser
+
+
+def parse_quad(spec: str) -> np.ndarray:
+    """Parse 'x1,y1;x2,y2;x3,y3;x4,y4' into a (4,2) float32 array (TL,TR,BR,BL)."""
+    text = str(spec or "").strip()
+    if not text:
+        raise ValueError("empty quad")
+    groups = [g.strip() for g in text.split(";") if g.strip() != ""]
+    if len(groups) != 4:
+        raise ValueError(f"expected 4 'x,y' corner pairs separated by ';', got {len(groups)}")
+    pts: list[tuple[float, float]] = []
+    for i, group in enumerate(groups):
+        parts = group.split(",")
+        if len(parts) != 2:
+            raise ValueError(f"corner {i + 1} is not 'x,y': {group!r}")
+        try:
+            x = float(parts[0].strip())
+            y = float(parts[1].strip())
+        except ValueError as exc:
+            raise ValueError(f"corner {i + 1} has non-numeric coordinates: {group!r}") from exc
+        if not (math.isfinite(x) and math.isfinite(y)):
+            raise ValueError(f"corner {i + 1} has non-finite coordinates: {group!r}")
+        pts.append((x, y))
+    arr = np.asarray(pts, dtype=np.float32)
+    x = arr[:, 0].astype(np.float64)
+    y = arr[:, 1].astype(np.float64)
+    area = 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
+    if area < 1e-3:
+        raise ValueError("quad is degenerate (zero area)")
+    return arr
+
+
+def from_args(argv: Sequence[str] | None = None) -> Config:
+    parser = build_parser()
+    ns = parser.parse_args(list(argv) if argv is not None else None)
+    if ns.max_frames < 0:
+        parser.error("--max-frames must be >= 0")
+    quad = (ns.quad or "").strip()
+    if quad:
+        try:
+            parse_quad(quad)
+        except ValueError as exc:
+            parser.error(f"--quad: {exc}")
+    return Config(
+        source=ns.source,
+        show=not ns.headless,
+        win32=not ns.no_win32,
+        max_frames=int(ns.max_frames),
+        stats_json=ns.stats or "",
+        calib_quad=quad,
+        debug=bool(ns.debug),
+        save=ns.save or "",
+    )
+
+
+@dataclass
+class StageTimer:
+    """Collects per-stage millisecond samples and summarizes mean/p95/max."""
+
+    samples: dict[str, list[float]] = field(default_factory=dict)
+
+    def add(self, stage: str, ms: float) -> None:
+        self.samples.setdefault(stage, []).append(float(ms))
+
+    def summary(self) -> dict[str, dict[str, float | int]]:
+        out: dict[str, dict[str, float | int]] = {}
+        for stage, values in self.samples.items():
+            arr = np.asarray(values, dtype=np.float64)
+            if arr.size == 0:
+                out[stage] = {"mean": 0.0, "p95": 0.0, "max": 0.0, "n": 0}
+                continue
+            out[stage] = {
+                "mean": float(arr.mean()),
+                "p95": float(np.percentile(arr, 95)),
+                "max": float(arr.max()),
+                "n": int(arr.size),
+            }
+        return out
+
+
+def format_summary(summary: dict[str, dict[str, float | int]], order: Sequence[str] = STAGES) -> str:
+    lines: list[str] = []
+    for name in order:
+        stats = summary.get(name)
+        if stats is None:
+            continue
+        lines.append(
+            f"{name:<9} mean {float(stats['mean']):7.2f} ms   "
+            f"p95 {float(stats['p95']):7.2f} ms   "
+            f"max {float(stats['max']):7.2f} ms   n={int(stats['n'])}"
+        )
+    return "\n".join(lines)

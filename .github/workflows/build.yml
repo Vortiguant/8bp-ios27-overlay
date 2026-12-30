@@ -1,0 +1,45 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: host-tests (AimGeometry C++20)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run AimGeometry tests
+        run: |
+          set -euo pipefail
+          xcrun clang++ -std=c++20 -Wall -Wextra -Werror -I dylib/include dylib/tests/test_aim.cpp -o "$RUNNER_TEMP/test_aim"
+          "$RUNNER_TEMP/test_aim"
+
+  ios-build:
+    name: ios-build (GameTools.dylib + libloader shim)
+    runs-on: macos-14
+    needs: host-tests
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+      - name: Check generated Offsets.h
+        run: python3 tools/gen_offsets.py --check
+      - name: Build dylib, shim and host tests
+        run: bash dylib/build.sh --dist dist
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gametools-dist
+          if-no-files-found: error
+          path: |
+            dist/GameTools.dylib
+            dist/libloader
+            dist/sha256sums.txt

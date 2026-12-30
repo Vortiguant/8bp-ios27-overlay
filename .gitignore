@@ -1,0 +1,40 @@
+# Large / binary inputs (keep out of git; verify sha256 before use)
+ipa/
+*.ipa
+
+# Signing assets — never commit
+tools/zsign/
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+*.cer
+*.key
+*.pem
+*password*
+*secret*
+
+# Build output
+dist/
+out/
+build/
+*.dylib
+*.o
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Captures / logs
+*.mp4
+*.mkv
+*.log
+stats*.json
+trace*.jsonl
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

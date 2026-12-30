@@ -1,0 +1,968 @@
+{
+ "ivars": [
+  {
+   "class": "GameManager",
+   "plan_off": 1072,
+   "plan_name": "mTable",
+   "plan_type": "Table *",
+   "actual": {
+    "name": "mTable",
+    "offset": 1072,
+    "size": 8,
+    "type": "@\"Table\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "plan_off": 1124,
+   "plan_name": "player classification backup",
+   "plan_type": "int32",
+   "actual": {
+    "name": "mPlayerClassificationBackup",
+    "offset": 1124,
+    "size": 4,
+    "type": "i"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "plan_off": 1128,
+   "plan_name": "opponent classification backup",
+   "plan_type": "int32",
+   "actual": {
+    "name": "mOpponentClassificationBackup",
+    "offset": 1128,
+    "size": 4,
+    "type": "i"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "plan_off": 1136,
+   "plan_name": "_aimAngleBackup",
+   "plan_type": "double",
+   "actual": {
+    "name": "_aimAngleBackup",
+    "offset": 1136,
+    "size": 8,
+    "type": "{MCNumber=\"mValue\"d}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "plan_off": 1280,
+   "plan_name": "mVisualCue",
+   "plan_type": "VisualCue *",
+   "actual": {
+    "name": "mVisualCue",
+    "offset": 1280,
+    "size": 8,
+    "type": "@\"VisualCue\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "plan_off": 1288,
+   "plan_name": "mVisualCueWide",
+   "plan_type": "VisualCueWide *",
+   "actual": {
+    "name": "_visualCueWide",
+    "offset": 1288,
+    "size": 8,
+    "type": "@\"VisualCueWide\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "plan_off": 1296,
+   "plan_name": "mVisualEnglishControl",
+   "plan_type": "VisualEnglishControl *",
+   "actual": {
+    "name": "mVisualEnglishControl",
+    "offset": 1296,
+    "size": 8,
+    "type": "@\"VisualEnglishControl\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "plan_off": 1304,
+   "plan_name": "mVisualCueBallControl",
+   "plan_type": "VisualCueBallControl *",
+   "actual": {
+    "name": "mVisualCueBallControl",
+    "offset": 1304,
+    "size": 8,
+    "type": "@\"VisualCueBallControl\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "plan_off": 1320,
+   "plan_name": "mGameHUD",
+   "plan_type": "GameHUD *",
+   "actual": {
+    "name": "mGameHUD",
+    "offset": 1320,
+    "size": 8,
+    "type": "@\"GameHUD\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "plan_off": 1368,
+   "plan_name": "mPlayer",
+   "plan_type": "PoolPlayer *",
+   "actual": {
+    "name": "mPlayer",
+    "offset": 1368,
+    "size": 8,
+    "type": "@\"PoolPlayer\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "plan_off": 1376,
+   "plan_name": "mOpponent",
+   "plan_type": "PoolPlayer *",
+   "actual": {
+    "name": "mOpponent",
+    "offset": 1376,
+    "size": 8,
+    "type": "@\"PoolPlayer\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "plan_off": 1384,
+   "plan_name": "_gameGeneration",
+   "plan_type": "uint32",
+   "actual": {
+    "name": "_gameGeneration",
+    "offset": 1384,
+    "size": 4,
+    "type": "I"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "plan_off": 1572,
+   "plan_name": "gameMode",
+   "plan_type": "int32",
+   "actual": {
+    "name": "mGameMode",
+    "offset": 1572,
+    "size": 4,
+    "type": "i"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "plan_off": 1968,
+   "plan_name": "mHideGuidelinesMode",
+   "plan_type": "bool",
+   "actual": {
+    "name": "mHideGuidelinesMode",
+    "offset": 1968,
+    "size": 1,
+    "type": "B"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "plan_off": 2079,
+   "plan_name": "hasEnteredPlayerTurn",
+   "plan_type": "bool",
+   "actual": {
+    "name": "mHasEnteredPlayerTurn",
+    "offset": 2079,
+    "size": 1,
+    "type": "B"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 992,
+   "plan_name": "mTable",
+   "plan_type": "Table *",
+   "actual": {
+    "name": "mTable",
+    "offset": 992,
+    "size": 8,
+    "type": "@\"Table\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 1000,
+   "plan_name": "mVisualGuide (C++)",
+   "plan_type": "void *",
+   "actual": {
+    "name": "mVisualGuide",
+    "offset": 1000,
+    "size": 8,
+    "type": "^v"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 1008,
+   "plan_name": "mPower (MCNumber)",
+   "plan_type": "double",
+   "actual": {
+    "name": "mPower",
+    "offset": 1008,
+    "size": 8,
+    "type": "{MCNumber=\"mValue\"d}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 1020,
+   "plan_name": "powerMode",
+   "plan_type": "int",
+   "actual": {
+    "name": "mPowerMode",
+    "offset": 1020,
+    "size": 1,
+    "type": "B"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 1023,
+   "plan_name": "mEnabled",
+   "plan_type": "bool",
+   "actual": {
+    "name": "mEnabled",
+    "offset": 1023,
+    "size": 1,
+    "type": "B"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 1024,
+   "plan_name": "inputActive",
+   "plan_type": "bool",
+   "actual": {
+    "name": "mInputActive",
+    "offset": 1024,
+    "size": 1,
+    "type": "B"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 1025,
+   "plan_name": "_powerControlActive",
+   "plan_type": "bool",
+   "actual": {
+    "name": "_powerControlActive",
+    "offset": 1025,
+    "size": 1,
+    "type": "B"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 1029,
+   "plan_name": "aimEnabled",
+   "plan_type": "bool",
+   "actual": {
+    "name": "_aimEnabled",
+    "offset": 1029,
+    "size": 1,
+    "type": "B"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 1112,
+   "plan_name": "mCurrentPowerOffset",
+   "plan_type": "double",
+   "actual": {
+    "name": "mCurrentPowerOffset",
+    "offset": 1112,
+    "size": 8,
+    "type": "{MCNumber=\"mValue\"d}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 1200,
+   "plan_name": "mMaxAngleForPowerMode",
+   "plan_type": "double",
+   "actual": {
+    "name": "mMaxAngleForPowerMode",
+    "offset": 1200,
+    "size": 8,
+    "type": "{MCNumber=\"mValue\"d}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 1208,
+   "plan_name": "mMaxCuePowerOffset",
+   "plan_type": "double",
+   "actual": {
+    "name": "mMaxCuePowerOffset",
+    "offset": 1208,
+    "size": 8,
+    "type": "{MCNumber=\"mValue\"d}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 1240,
+   "plan_name": "mAngleSpeedMultiplier",
+   "plan_type": "double",
+   "actual": {
+    "name": "mAngleSpeedMultiplier",
+    "offset": 1240,
+    "size": 8,
+    "type": "{MCNumber=\"mValue\"d}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 1672,
+   "plan_name": "mCurrentAngleMultiplier",
+   "plan_type": "double",
+   "actual": {
+    "name": "mCurrentAngleMultiplier",
+    "offset": 1672,
+    "size": 8,
+    "type": "{MCNumber=\"mValue\"d}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 1680,
+   "plan_name": "mHideGuidelinesMode",
+   "plan_type": "bool",
+   "actual": {
+    "name": "mHideGuidelinesMode",
+    "offset": 1680,
+    "size": 1,
+    "type": "B"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "plan_off": 1816,
+   "plan_name": "mDrawObject",
+   "plan_type": "MCDrawObject *",
+   "actual": {
+    "name": "mDrawObject",
+    "offset": 1816,
+    "size": 8,
+    "type": "@\"MCDrawObject\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Ball",
+   "plan_off": 24,
+   "plan_name": "visual ref",
+   "plan_type": "Visual ref",
+   "actual": {
+    "name": "visualBall",
+    "offset": 24,
+    "size": 8,
+    "type": "@\"ProjectedSphere\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Ball",
+   "plan_off": 32,
+   "plan_name": "_physicsProperties",
+   "plan_type": "BallPhysicsProperties",
+   "actual": {
+    "name": "_physicsProperties",
+    "offset": 32,
+    "size": 80,
+    "type": "{BallPhysicsProperties=\"position\"{?=\"x\"{MCNumber=\"mValue\"d}\"y\"{MCNumber=\"mValue\"d}}\"velocity\"{?=\"x\"{MCNumber=\"mValue\"d}\"y\"{MCNumber=\"mValue\"d}}\"radius\"{MCNumber=\"mValue\"d}\"spin\"{?=\"x\"{MCNumber=\"mValue\"d}\"y\"{MCNumber=\"mValue\"d}\"z\"{MCNumber=\"mValue\"d}}\"mass\"{MCNumber=\"mValue\"d}\"volume\"{MCNumber=\"mValue\"d}}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Ball",
+   "plan_off": 168,
+   "plan_name": "classification",
+   "plan_type": "int",
+   "actual": {
+    "name": "classification",
+    "offset": 168,
+    "size": 4,
+    "type": "i"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Ball",
+   "plan_off": 172,
+   "plan_name": "state",
+   "plan_type": "int",
+   "actual": {
+    "name": "state",
+    "offset": 172,
+    "size": 4,
+    "type": "i"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Ball",
+   "plan_off": 176,
+   "plan_name": "number",
+   "plan_type": "uint32",
+   "actual": {
+    "name": "number",
+    "offset": 176,
+    "size": 4,
+    "type": "I"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Table",
+   "plan_off": 1016,
+   "plan_name": "mTableProperties",
+   "plan_type": "id<TableProperties>",
+   "actual": {
+    "name": "mTableProperties",
+    "offset": 1016,
+    "size": 8,
+    "type": "@\"<TableProperties>\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Table",
+   "plan_off": 1032,
+   "plan_name": "_frictionProperties",
+   "plan_type": "FrictionProperties",
+   "actual": {
+    "name": "_frictionProperties",
+    "offset": 1032,
+    "size": 64,
+    "type": "{FrictionProperties=\"_coefficientOfSlidingFriction\"{MCNumber=\"mValue\"d}\"_coefficientOfRollingFriction\"{MCNumber=\"mValue\"d}\"_coefficientOfSpinningFriction\"{MCNumber=\"mValue\"d}\"_timeOfequilibriumFactor\"{MCNumber=\"mValue\"d}\"_velocityReductionSlidingFactor\"{MCNumber=\"mValue\"d}\"_velocityReductionRollingFactor\"{MCNumber=\"mValue\"d}\"_deltaSpinFactor\"{MCNumber=\"mValue\"d}\"_table\"@\"Table\"}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Table",
+   "plan_off": 1144,
+   "plan_name": "_ruleset",
+   "plan_type": "void *",
+   "actual": {
+    "name": "_ruleset",
+    "offset": 1144,
+    "size": 8,
+    "type": "^v"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Table",
+   "plan_off": 1176,
+   "plan_name": "mBalls",
+   "plan_type": "NSArray *",
+   "actual": {
+    "name": "mBalls",
+    "offset": 1176,
+    "size": 8,
+    "type": "@\"NSArray\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Table",
+   "plan_off": 1184,
+   "plan_name": "mBallsPotted",
+   "plan_type": "NSMutableArray *",
+   "actual": {
+    "name": "mBallsPotted",
+    "offset": 1184,
+    "size": 8,
+    "type": "@\"NSMutableArray\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Table",
+   "plan_off": 1240,
+   "plan_name": "collision event (ball-ball)",
+   "plan_type": "TableCollisionEvent *",
+   "actual": {
+    "name": "mBallBallCollisionEvent",
+    "offset": 1240,
+    "size": 8,
+    "type": "@\"TableCollisionEvent\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Table",
+   "plan_off": 1248,
+   "plan_name": "collision event (ball-cushion)",
+   "plan_type": "TableCollisionEvent *",
+   "actual": {
+    "name": "mBallCushionCollisionEvent",
+    "offset": 1248,
+    "size": 8,
+    "type": "@\"TableCollisionEvent\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Table",
+   "plan_off": 1256,
+   "plan_name": "_shotResults (232B)",
+   "plan_type": "ShotResults",
+   "actual": {
+    "name": "_shotResults",
+    "offset": 1256,
+    "size": 232,
+    "type": "{ShotResults=\"_pocketCollisions\"{vector<std::shared_ptr<BallPocketCollision>, std::allocator<std::shared_ptr<BallPocketCollision>>>=\"__begin_\"^v\"__end_\"^v\"\"{?=\"__cap_\"^v}}\"_cushionCollisions\"{vector<std::shared_ptr<BallCollision>, std::allocator<std::shared_ptr<BallCollision>>>=\"__begin_\"^v\"__end_\"^v\"\"{?=\"__cap_\"^v}}\"_ballCollisions\"{vector<std::shared_ptr<BallBallCollision>, std::allocator<std::shared_ptr<BallBallCollision>>>=\"__begin_\"^v\"__end_\"^v\"\"{?=\"__cap_\"^v}}\"_validCushionShot\"B\"_cushionShotBall\"@\"Ball\"\"_clearShotAnalyzer\"{ClearShotAnalyzer=\"_latestScanData\"{list<ClearShotAnalyzer::ScanData, std::allocator<ClearShotAnalyzer::ScanData>>=\"__end_\"{__list_node_base<ClearShotAnalyzer::ScanData, void *>=\"__prev_\"^v\"__next_\"^v}\"\"{?=\"__size_\"Q}}\"_cueToTargetBallScanData\"^{ScanData}\"_tableSnapshot\"{TableSnapshot=\"inPlayBallPositions\"{unordered_map<int, MCNumberPoint, std::hash<int>, std::equal_to<int>, std::allocator<std::pair<const int, MCNumberPoint>>>=\"__table_\"{__hash_table<std::__hash_value_type<int, MCNumberPoint>, std::__unordered_map_hasher<int, std::pair<const int, MCNumberPoint>, std::hash<int>, std::equal_to<int>>, std::__unordered_map_equal<int, std::pair<const int, MCNumberPoint>, std::equal_to<int>, std::hash<int>>, std::allocator<std::pair<const int, MCNumberPoint>>>=\"__bucket_list_\"{unique_ptr<std::__hash_node_base<std::__hash_node<std::__hash_value_type<int, MCNumberPoint>, void *> *> *[], std::__bucket_list_deallocator<std::allocator<std::__hash_node_base<std::__hash_node<std::__hash_value_type<int, MCNumberPoint>, void *> *> *>>>=\"\"{?=\"__ptr_\"^^v\"__deleter_\"{__bucket_list_deallocator<std::allocator<std::__hash_node_base<std::__hash_node<std::__hash_value_type<int, MCNumberPoint>, void *> *> *>>=\"\"{?=\"__size_\"Q}}}}\"\"{?=\"__first_node_\"{__hash_node_base<std::__hash_node<std::__hash_value_type<int, MCNumberPoint>, void *> *>=\"__next_\"^v}}\"\"{?=\"__size_\"Q}\"\"{?=\"__max_load_factor_\"f}}}\"pocketPositions\"{vector<MCNumberPoint, std::allocator<MCNumberPoint>>=\"__begin_\"^{?}\"__end_\"^{?}\"\"{?=\"__cap_\"^{?}}}\"tableCushions\"{vector<ClearShotAnalyzer::CushionLine, std::allocator<ClearShotAnalyzer::CushionLine>>=\"__begin_\"^{CushionLine}\"__end_\"^{CushionLine}\"\"{?=\"__cap_\"^{CushionLine}}}}\"_targetBallNumber\"i\"_cueBallNumber\"i\"_needsAnalysis\"B\"_ballRadius\"{MCNumber=\"mValue\"d}}}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Table",
+   "plan_off": 1488,
+   "plan_name": "mTableCollisionBounds",
+   "plan_type": "MCRect",
+   "actual": {
+    "name": "mTableCollisionBounds",
+    "offset": 1488,
+    "size": 32,
+    "type": "{MCRect=\"origin\"{?=\"x\"{MCNumber=\"mValue\"d}\"y\"{MCNumber=\"mValue\"d}}\"size\"{?=\"width\"{MCNumber=\"mValue\"d}\"height\"{MCNumber=\"mValue\"d}}}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Table",
+   "plan_off": 1520,
+   "plan_name": "mReSpotBounds",
+   "plan_type": "MCRect",
+   "actual": {
+    "name": "mReSpotBounds",
+    "offset": 1520,
+    "size": 32,
+    "type": "{MCRect=\"origin\"{?=\"x\"{MCNumber=\"mValue\"d}\"y\"{MCNumber=\"mValue\"d}}\"size\"{?=\"width\"{MCNumber=\"mValue\"d}\"height\"{MCNumber=\"mValue\"d}}}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Table",
+   "plan_off": 1560,
+   "plan_name": "mVisualTableOrigin",
+   "plan_type": "CGPoint",
+   "actual": {
+    "name": "mVisualTableOrigin",
+    "offset": 1560,
+    "size": 16,
+    "type": "{CGPoint=\"x\"d\"y\"d}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Table",
+   "plan_off": 1976,
+   "plan_name": "_combinedBallRadiusSquared",
+   "plan_type": "double",
+   "actual": {
+    "name": "_combinedBallRadiusSquared",
+    "offset": 1976,
+    "size": 8,
+    "type": "{MCNumber=\"mValue\"d}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCueWide",
+   "plan_off": 1008,
+   "plan_name": "_visualGuide",
+   "plan_type": "void *",
+   "actual": {
+    "name": "_visualGuide",
+    "offset": 1008,
+    "size": 8,
+    "type": "^v"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualEnglishControl",
+   "plan_off": 1004,
+   "plan_name": "enabled",
+   "plan_type": "bool",
+   "actual": {
+    "name": "mEnabled",
+    "offset": 1004,
+    "size": 1,
+    "type": "B"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualEnglishControl",
+   "plan_off": 1005,
+   "plan_name": "inputActive",
+   "plan_type": "bool",
+   "actual": {
+    "name": "mInputActive",
+    "offset": 1005,
+    "size": 1,
+    "type": "B"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualEnglishControl",
+   "plan_off": 1016,
+   "plan_name": "mEnglish",
+   "plan_type": "double[2] (MCNumber x,y)",
+   "actual": {
+    "name": "mEnglish",
+    "offset": 1016,
+    "size": 16,
+    "type": "{?=\"x\"{MCNumber=\"mValue\"d}\"y\"{MCNumber=\"mValue\"d}}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualEnglishControl",
+   "plan_off": 1128,
+   "plan_name": "mSpinLevel",
+   "plan_type": "uint32",
+   "actual": {
+    "name": "mSpinLevel",
+    "offset": 1128,
+    "size": 4,
+    "type": "I"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "BallManager",
+   "plan_off": 8,
+   "plan_name": "_balls",
+   "plan_type": "NSMutableDictionary *",
+   "actual": {
+    "name": "_balls",
+    "offset": 8,
+    "size": 8,
+    "type": "@\"NSMutableDictionary\""
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "TableCollisionEvent",
+   "plan_off": 16,
+   "plan_name": "_collisions",
+   "plan_type": "vector<shared_ptr<Collision>>",
+   "actual": {
+    "name": "_collisions",
+    "offset": 16,
+    "size": 24,
+    "type": "{vector<std::shared_ptr<Collision>, std::allocator<std::shared_ptr<Collision>>>=\"__begin_\"^v\"__end_\"^v\"\"{?=\"__cap_\"^v}}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "TenByFiveTableProperties",
+   "plan_off": 56,
+   "plan_name": "pockets vec",
+   "plan_type": "vector",
+   "actual": {
+    "name": "mPockets",
+    "offset": 56,
+    "size": 24,
+    "type": "{vector<MCNumberPoint, std::allocator<MCNumberPoint>>=\"__begin_\"^{?}\"__end_\"^{?}\"\"{?=\"__cap_\"^{?}}}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "TenByFiveTableProperties",
+   "plan_off": 80,
+   "plan_name": "pocketAimPoints vec",
+   "plan_type": "vector",
+   "actual": {
+    "name": "mPocketAimPoints",
+    "offset": 80,
+    "size": 24,
+    "type": "{vector<MCNumberPoint, std::allocator<MCNumberPoint>>=\"__begin_\"^{?}\"__end_\"^{?}\"\"{?=\"__cap_\"^{?}}}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "TenByFiveNarrowTableProperties",
+   "plan_off": 104,
+   "plan_name": "pockets vec",
+   "plan_type": "vector",
+   "actual": {
+    "name": "mPockets",
+    "offset": 104,
+    "size": 24,
+    "type": "{vector<MCNumberPoint, std::allocator<MCNumberPoint>>=\"__begin_\"^{?}\"__end_\"^{?}\"\"{?=\"__cap_\"^{?}}}"
+   },
+   "status": "VERIFIED"
+  },
+  {
+   "class": "TenByFiveNarrowTableProperties",
+   "plan_off": 128,
+   "plan_name": "pocketAimPoints vec",
+   "plan_type": "vector",
+   "actual": {
+    "name": "mPocketAimPoints",
+    "offset": 128,
+    "size": 24,
+    "type": "{vector<MCNumberPoint, std::allocator<MCNumberPoint>>=\"__begin_\"^{?}\"__end_\"^{?}\"\"{?=\"__cap_\"^{?}}}"
+   },
+   "status": "VERIFIED"
+  }
+ ],
+ "sizes": [
+  {
+   "class": "GameManager",
+   "plan": 2504,
+   "actual": 2504,
+   "super": "CCLayer",
+   "status": "OK"
+  },
+  {
+   "class": "VisualCue",
+   "plan": 1824,
+   "actual": 1824,
+   "super": "CCNode",
+   "status": "OK"
+  },
+  {
+   "class": "Ball",
+   "plan": 189,
+   "actual": 189,
+   "super": null,
+   "status": "OK"
+  },
+  {
+   "class": "Table",
+   "plan": 1984,
+   "actual": 1984,
+   "super": "CCLayer",
+   "status": "OK"
+  },
+  {
+   "class": "VisualCueWide",
+   "plan": 1016,
+   "actual": 1016,
+   "super": "CCNodeRGBA",
+   "status": "OK"
+  },
+  {
+   "class": "VisualEnglishControl",
+   "plan": 1176,
+   "actual": 1176,
+   "super": "CCNodeRGBA",
+   "status": "OK"
+  },
+  {
+   "class": "VisualCueBallControl",
+   "plan": 1120,
+   "actual": 1120,
+   "super": "CCNode",
+   "status": "OK"
+  },
+  {
+   "class": "PoolPlayer",
+   "plan": 144,
+   "actual": 144,
+   "super": null,
+   "status": "OK"
+  },
+  {
+   "class": "GameHUD",
+   "plan": 1448,
+   "actual": 1448,
+   "super": "CCNode",
+   "status": "OK"
+  },
+  {
+   "class": "BallManager",
+   "plan": 44,
+   "actual": 44,
+   "super": null,
+   "status": "OK"
+  },
+  {
+   "class": "TableCollisionEvent",
+   "plan": 40,
+   "actual": 40,
+   "super": "Event",
+   "status": "OK"
+  }
+ ],
+ "methods": [
+  {
+   "class": "GameManager",
+   "kind": "-",
+   "sel": "simulateShot:time:",
+   "expect_imp": 4302581496,
+   "imp": 4302581496,
+   "types": "v28@0:8r^v16f24",
+   "status": "VERIFIED"
+  },
+  {
+   "class": "Table",
+   "kind": "-",
+   "sel": "update:",
+   "expect_imp": 4295756540,
+   "imp": 4295756540,
+   "types": "v24@0:8d16",
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "kind": "-",
+   "sel": "aimAngle",
+   "expect_imp": null,
+   "imp": 4297042352,
+   "types": "{MCNumber=d}16@0:8",
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "kind": "-",
+   "sel": "setAimAngle:",
+   "expect_imp": null,
+   "imp": 4297042368,
+   "types": "v24@0:8{MCNumber=d}16",
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualEnglishControl",
+   "kind": "-",
+   "sel": "updateEnglish:",
+   "expect_imp": null,
+   "imp": 4297350628,
+   "types": "v32@0:8{?={MCNumber=d}{MCNumber=d}}16",
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualEnglishControl",
+   "kind": "-",
+   "sel": "setEnglish:",
+   "expect_imp": null,
+   "imp": 4297349788,
+   "types": "v32@0:8{?={MCNumber=d}{MCNumber=d}}16",
+   "status": "VERIFIED"
+  },
+  {
+   "class": "VisualCue",
+   "kind": "-",
+   "sel": "setPower:",
+   "expect_imp": null,
+   "imp": 4297042440,
+   "types": "v24@0:8{MCNumber=d}16",
+   "status": "VERIFIED"
+  },
+  {
+   "class": "GameManager",
+   "kind": "+",
+   "sel": "sharedGameManager",
+   "expect_imp": null,
+   "imp": 4296214880,
+   "types": "@16@0:8",
+   "status": "VERIFIED"
+  }
+ ],
+ "ball_struct": {
+  "ivar_off": 32,
+  "size": 80,
+  "encoding": "{BallPhysicsProperties=\"position\"{?=\"x\"{MCNumber=\"mValue\"d}\"y\"{MCNumber=\"mValue\"d}}\"velocity\"{?=\"x\"{MCNumber=\"mValue\"d}\"y\"{MCNumber=\"mValue\"d}}\"radius\"{MCNumber=\"mValue\"d}\"spin\"{?=\"x\"{MCNumber=\"mValue\"d}\"y\"{MCNumber=\"mValue\"d}\"z\"{MCNumber=\"mValue\"d}}\"mass\"{MCNumber=\"mValue\"d}\"volume\"{MCNumber=\"mValue\"d}}",
+  "fields": [
+   {
+    "field": "position.x",
+    "ball_off": 32,
+    "status": "VERIFIED"
+   },
+   {
+    "field": "position.y",
+    "ball_off": 40,
+    "status": "VERIFIED"
+   },
+   {
+    "field": "velocity.x",
+    "ball_off": 48,
+    "status": "VERIFIED"
+   },
+   {
+    "field": "velocity.y",
+    "ball_off": 56,
+    "status": "VERIFIED"
+   },
+   {
+    "field": "radius",
+    "ball_off": 64,
+    "status": "VERIFIED"
+   },
+   {
+    "field": "spin.x",
+    "ball_off": 72,
+    "status": "VERIFIED"
+   },
+   {
+    "field": "spin.y",
+    "ball_off": 80,
+    "status": "VERIFIED"
+   },
+   {
+    "field": "spin.z",
+    "ball_off": 88,
+    "status": "VERIFIED"
+   },
+   {
+    "field": "mass",
+    "ball_off": 96,
+    "status": "VERIFIED"
+   },
+   {
+    "field": "volume",
+    "ball_off": 104,
+    "status": "VERIFIED"
+   }
+  ]
+ }
+}
