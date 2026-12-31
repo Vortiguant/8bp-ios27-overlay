@@ -27,14 +27,18 @@ Only two files inside the zip are ever touched, plus one new entry:
 1. `Payload/pool.app/pool` — a single `LC_LOAD_DYLIB` command for `@rpath/<name>`
    is appended at the end of the existing load commands (offset 0x3808 for the
    pinned build), with `ncmds` +1 and `sizeofcmds` + `cmdsize`. Command layout:
-   `cmd=0xc, cmdsize=24+align8(len(path)+1)=48, nameoff=24, timestamp=2,
-   current_version=0x10000, compatibility_version=0x10000`; remaining slack is
-   zeroed. File size is unchanged and **no byte is shifted**: everything from
-   0x4000 to EOF (all of `__TEXT` and the rest of the binary) is byte-identical.
+   `cmd=0xc, cmdsize=24+align8(len(path)+1)=48, nameoff=24, timestamp=2`,
+   with `current_version`/`compatibility_version` copied from the dylib's own
+   `LC_ID_DYLIB` (so dyld's version check cannot reject the payload; for the
+   current CI dylib that is `0.0.0`); remaining slack is zeroed. File size is
+   unchanged and **no byte is shifted**: everything from 0x4000 to EOF (all of
+   `__TEXT` and the rest of the binary) is byte-identical.
 2. `Payload/pool.app/Frameworks/libloader.framework/libloader` — replaced with
    the `--shim` payload when given (must be arm64 Mach-O 64 LE).
-3. New entry `Payload/pool.app/Frameworks/<name>` — the `--dylib` payload (must
-   start with `0xfeedfacf`, cputype `0x0100000c`).
+3. New entry `Payload/pool.app/Frameworks/<name>` (mode `0100755`, matching
+   the other framework binaries) — the `--dylib` payload (must start with
+   `0xfeedfacf`, cputype `0x0100000c`, filetype `MH_DYLIB`, and carry one
+   `LC_ID_DYLIB` whose install name is exactly `@rpath/<name>`).
 
 All other zip entries are copied with their original filename, compression method,
 `date_time` and `external_attr` preserved. The modified/new entries get fixed
@@ -44,7 +48,10 @@ are stable. Modified entries keep their original Unix permissions.
 `--name` sets the dylib file name (default `GameTools.dylib`). It must be a plain
 name ending in `.dylib` (no path separators); it becomes both
 `Frameworks/<name>` and the load path `@rpath/<name>`. The dylib’s own install
-name (`-install_name @rpath/<name>`) must match. If an input already contains
+name (`-install_name @rpath/<name>`) must match; the packer also copies the
+dylib's `current_version` and `compatibility_version` into the new load command.
+`verify_ipa.py` re-checks that the load command's version requirements are
+satisfied by the `Frameworks/<name>` dylib. If an input already contains
 `Frameworks/<name>`, its entry is replaced; if the pool already has a load command
 for that path the packer refuses.
 

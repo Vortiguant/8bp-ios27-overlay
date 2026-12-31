@@ -34,6 +34,8 @@ try:
         POOL_ENTRY,
         MachOError,
         first_section_offset,
+        format_version,
+        parse_dylib_id,
         parse_macho,
         sha256_bytes,
         validate_arm64_macho,
@@ -51,6 +53,8 @@ except ImportError:  # imported as tools.verify_ipa
         POOL_ENTRY,
         MachOError,
         first_section_offset,
+        format_version,
+        parse_dylib_id,
         parse_macho,
         sha256_bytes,
         validate_arm64_macho,
@@ -130,6 +134,7 @@ def verify_ipa(
                 errors.append(f"cannot read zip entry {info.filename!r}: {exc}")
                 return None
 
+        matched_load: dict | None = None
         if POOL_ENTRY not in counts:
             errors.append(f"missing {POOL_ENTRY}")
         else:
@@ -194,9 +199,12 @@ def verify_ipa(
                         errors.append(f"duplicate LC_LOAD_DYLIB {expected_path!r} ({len(matches)} entries)")
                     else:
                         m = matches[0]
+                        matched_load = m
                         say(
                             f"load command: {expected_path} present at 0x{m['offset']:x} "
-                            f"(index {m['index']}, size {m['cmdsize']})"
+                            f"(index {m['index']}, size {m['cmdsize']}, "
+                            f"current {format_version(m['current_version'])}, "
+                            f"compat {format_version(m['compatibility_version'])})"
                         )
 
         dylib_entry = FRAMEWORKS_PREFIX + dylib_name
@@ -207,10 +215,43 @@ def verify_ipa(
             if data is not None:
                 try:
                     validate_arm64_macho(data, "dylib payload")
+                    dylib_id = parse_dylib_id(data, "dylib payload")
                 except MachOError as exc:
                     errors.append(f"{dylib_entry}: {exc}")
                 else:
-                    say(f"dylib payload: {dylib_entry} arm64 ok, {len(data)} bytes, sha256 {sha256_bytes(data)}")
+                    say(
+                        f"dylib payload: {dylib_entry} arm64 ok, {len(data)} bytes, "
+                        f"sha256 {sha256_bytes(data)}"
+                    )
+                    say(
+                        f"dylib id: {dylib_id['name']} current {format_version(dylib_id['current_version'])}, "
+                        f"compat {format_version(dylib_id['compatibility_version'])}"
+                    )
+                    expected_id = "@rpath/" + dylib_name
+                    if dylib_id["name"] != expected_id:
+                        errors.append(
+                            f"dylib LC_ID_DYLIB name {dylib_id['name']!r} != expected {expected_id!r}"
+                        )
+                    if matched_load is not None:
+                        versions_ok = True
+                        if (matched_load["compatibility_version"] or 0) > dylib_id["compatibility_version"]:
+                            versions_ok = False
+                            errors.append(
+                                "LC_LOAD_DYLIB requires compatibility "
+                                f"{format_version(matched_load['compatibility_version'])}, but dylib "
+                                f"provides {format_version(dylib_id['compatibility_version'])} "
+                                "(dyld would refuse to load)"
+                            )
+                        if (matched_load["current_version"] or 0) > dylib_id["current_version"]:
+                            versions_ok = False
+                            errors.append(
+                                "LC_LOAD_DYLIB requires current version "
+                                f"{format_version(matched_load['current_version'])}, but dylib "
+                                f"provides {format_version(dylib_id['current_version'])} "
+                                "(dyld would refuse to load)"
+                            )
+                        if versions_ok:
+                            say("versions: load command requirements satisfied by dylib LC_ID_DYLIB")
 
         if LIBLOADER_ENTRY not in counts:
             errors.append(f"missing {LIBLOADER_ENTRY}")

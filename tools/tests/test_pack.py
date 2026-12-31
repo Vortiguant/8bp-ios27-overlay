@@ -36,20 +36,42 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def make_arm64_dylib(tag: bytes = b"GameTools test payload", size: int = 4096) -> bytes:
-    """Tiny hand-built arm64 MH_DYLIB (32-byte header, 0 load commands)."""
+def make_arm64_dylib(
+    tag: bytes = b"GameTools test payload",
+    size: int = 4096,
+    *,
+    id_name: str | None = "@rpath/GameTools.dylib",
+    current_version: int = 0x00010000,
+    compat_version: int = 0x00010000,
+) -> bytes:
+    """Tiny hand-built arm64 MH_DYLIB, optionally with one LC_ID_DYLIB command."""
+    cmds = b""
+    ncmds = 0
+    if id_name is not None:
+        raw_name = id_name.encode("utf-8")
+        cmdsize = pack_ipa.DYLIB_CMD_HEADER_SIZE + ((len(raw_name) + 1 + 7) // 8) * 8
+        cmds = struct.pack(
+            "<IIIIII",
+            pack_ipa.LC_ID_DYLIB,
+            cmdsize,
+            pack_ipa.DYLIB_CMD_HEADER_SIZE,
+            1,
+            current_version,
+            compat_version,
+        ) + raw_name + b"\x00" * (cmdsize - pack_ipa.DYLIB_CMD_HEADER_SIZE - len(raw_name))
+        ncmds = 1
     header = struct.pack(
         "<IIIIIIII",
         pack_ipa.MH_MAGIC_64,
         pack_ipa.CPU_TYPE_ARM64,
         0,  # cpusubtype
-        6,  # MH_DYLIB
-        0,  # ncmds
-        0,  # sizeofcmds
+        pack_ipa.MH_DYLIB,
+        ncmds,
+        len(cmds),
         0,  # flags
         0,  # reserved
     )
-    body = header + tag
+    body = header + cmds + tag
     if len(body) > size:
         raise ValueError("tag too large for requested dylib size")
     return body + b"\x00" * (size - len(body))
@@ -142,8 +164,17 @@ class PackRealIpaTests(unittest.TestCase):
 
         cls.orig_parsed = pack_ipa.parse_macho(cls.orig_pool)
         cls.orig_end = pack_ipa.MACH_HEADER_SIZE + cls.orig_parsed["sizeofcmds"]
-        cls.dylib_payload = cls.orig_libloader  # real arm64 payload as dylib stand-in
-        cls.shim_payload = make_arm64_dylib(b"libloader shim test payload")
+        # Synthetic dylib whose current/compat versions differ from 1.0.0 so the
+        # test proves the packer copies LC_ID_DYLIB versions instead of hardcoding.
+        cls.dylib_current = 0x00020304
+        cls.dylib_compat = 0x00010002
+        cls.dylib_payload = make_arm64_dylib(
+            b"GameTools test payload",
+            id_name="@rpath/GameTools.dylib",
+            current_version=cls.dylib_current,
+            compat_version=cls.dylib_compat,
+        )
+        cls.shim_payload = make_arm64_dylib(b"libloader shim test payload", id_name=None)
 
         cls.dylib_file = cls.tmpdir / "GameTools.dylib"
         cls.shim_file = cls.tmpdir / "libloader_shim"
@@ -206,7 +237,7 @@ class PackRealIpaTests(unittest.TestCase):
         new_info = self.out_by_name[DYLIB_ENTRY]
         self.assertEqual(new_info.date_time, pack_ipa.FIXED_DATE_TIME)
         self.assertEqual(new_info.compress_type, zipfile.ZIP_DEFLATED)
-        self.assertEqual(new_info.external_attr, 0o100644 << 16)
+        self.assertEqual(new_info.external_attr, 0o100755 << 16)
         self.assertEqual(new_info.create_system, 3)
 
         for name in (pack_ipa.POOL_ENTRY, pack_ipa.LIBLOADER_ENTRY):
@@ -270,8 +301,8 @@ class PackRealIpaTests(unittest.TestCase):
         self.assertEqual(cmdsize, 48)
         self.assertEqual(nameoff, 24)
         self.assertEqual(timestamp, 2)
-        self.assertEqual(cur, 0x00010000)
-        self.assertEqual(compat, 0x00010000)
+        self.assertEqual(cur, self.dylib_current)
+        self.assertEqual(compat, self.dylib_compat)
         self.assertEqual(len("@rpath/GameTools.dylib"), 22)
         self.assertEqual(raw[24:46], b"@rpath/GameTools.dylib")
         self.assertEqual(raw[46:], b"\x00\x00")  # NUL + alignment padding
@@ -331,6 +362,11 @@ class PackRealIpaTests(unittest.TestCase):
         self.assertEqual(m["new_sizeofcmds"], 0x37E8 + 48)
         self.assertEqual(m["new_dylib_path"], "@rpath/GameTools.dylib")
         self.assertEqual(m["dylib_frameworks_entry"], DYLIB_ENTRY)
+        self.assertEqual(m["dylib_id_name"], "@rpath/GameTools.dylib")
+        self.assertEqual(m["dylib_current_version"], self.dylib_current)
+        self.assertEqual(m["dylib_compatibility_version"], self.dylib_compat)
+        self.assertEqual(m["load_current_version"], self.dylib_current)
+        self.assertEqual(m["load_compatibility_version"], self.dylib_compat)
         self.assertEqual(m["header_limit"], 0x4000)
         self.assertEqual(m["slack_before"], 0x7F8)
         self.assertEqual(m["slack_after"], 0x7F8 - 48)
@@ -563,7 +599,7 @@ class PackRealIpaTests(unittest.TestCase):
         with zipfile.ZipFile(synth_ipa, "r") as z:
             synth_orig_lib_date_time = z.getinfo(pack_ipa.LIBLOADER_ENTRY).date_time
         synth_out = synth_dir / "synth-out.ipa"
-        payload = make_arm64_dylib(b"custom name payload")
+        payload = make_arm64_dylib(b"custom name payload", id_name="@rpath/CustomTools.dylib")
         payload_file = synth_dir / "custom.bin"
         payload_file.write_bytes(payload)
         stderr = io.StringIO()
@@ -610,6 +646,107 @@ class PackRealIpaTests(unittest.TestCase):
         # libloader in the synthetic zip is not the real Appdome hash, so it counts as replaced.
         self.assertTrue(ok, buf.getvalue())
         self.assertIn("RESULT: PASS", buf.getvalue())
+
+    def test_13_dylib_version_and_id_gates(self) -> None:
+        # Regression for the P0 dyld failure: a dylib built without
+        # -compatibility_version reports 0.0.0 in LC_ID_DYLIB. The packer must
+        # copy 0.0.0 into the pool's LC_LOAD_DYLIB, never hardcode 1.0.0.
+        zero_dylib = make_arm64_dylib(
+            b"zero version dylib",
+            id_name="@rpath/GameTools.dylib",
+            current_version=0,
+            compat_version=0,
+        )
+        zero_file = self.tmpdir / "zero_version.dylib"
+        zero_file.write_bytes(zero_dylib)
+        zero_out = self.tmpdir / "zero-version.ipa"
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            rc = pack_ipa.main(
+                [
+                    "--ipa",
+                    str(IPA),
+                    "--dylib",
+                    str(zero_file),
+                    "--shim",
+                    str(self.shim_file),
+                    "--out",
+                    str(zero_out),
+                ]
+            )
+        self.assertEqual(rc, 0)
+        with zipfile.ZipFile(zero_out, "r") as z:
+            pool = z.read(pack_ipa.POOL_ENTRY)
+        parsed = pack_ipa.parse_macho(pool)
+        load_cmd = [c for c in parsed["commands"] if c["name"] == "@rpath/GameTools.dylib"][0]
+        self.assertEqual(load_cmd["current_version"], 0)
+        self.assertEqual(load_cmd["compatibility_version"], 0)
+        manifest = json.loads(Path(str(zero_out) + ".manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["dylib_current_version"], 0)
+        self.assertEqual(manifest["dylib_compatibility_version"], 0)
+        self.assertEqual(manifest["load_current_version"], 0)
+        self.assertEqual(manifest["load_compatibility_version"], 0)
+        buf = io.StringIO()
+        self.assertTrue(
+            verify_ipa.verify_ipa(
+                ipa=zero_out,
+                expect_libloader_sha256=_sha256(self.shim_payload),
+                stream=buf,
+            ),
+            buf.getvalue(),
+        )
+        self.assertIn("current 0.0.0, compat 0.0.0", buf.getvalue())
+        self.assertIn("versions: load command requirements satisfied", buf.getvalue())
+
+        # verify must reject a pool that requires a newer dylib than provided.
+        tampered = self.tmpdir / "tampered-version.ipa"
+        with zipfile.ZipFile(self.out_ipa, "r") as zin, zipfile.ZipFile(
+            tampered, "w", compression=zipfile.ZIP_DEFLATED
+        ) as zout:
+            for info in zin.infolist():
+                if info.filename == DYLIB_ENTRY:
+                    zout.writestr(info, zero_dylib)
+                else:
+                    zout.writestr(info, zin.read(info))
+        buf = io.StringIO()
+        self.assertFalse(verify_ipa.verify_ipa(ipa=tampered, stream=buf))
+        self.assertIn("dyld would refuse to load", buf.getvalue())
+
+        # Dylib with a mismatched install name is rejected at pack time.
+        wrong_id = self.tmpdir / "wrong_id.dylib"
+        wrong_id.write_bytes(make_arm64_dylib(b"x", id_name="@rpath/Other.dylib"))
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), contextlib.redirect_stdout(io.StringIO()):
+            rc = pack_ipa.main(
+                ["--ipa", str(IPA), "--dylib", str(wrong_id), "--out", str(self.tmpdir / "wrong-id.ipa")]
+            )
+        self.assertEqual(rc, 1)
+        self.assertIn("does not match", stderr.getvalue())
+
+        # Dylib with no LC_ID_DYLIB cannot be version-checked and is rejected.
+        no_id = self.tmpdir / "no_id.dylib"
+        no_id.write_bytes(make_arm64_dylib(b"x", id_name=None))
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), contextlib.redirect_stdout(io.StringIO()):
+            rc = pack_ipa.main(
+                ["--ipa", str(IPA), "--dylib", str(no_id), "--out", str(self.tmpdir / "no-id.ipa")]
+            )
+        self.assertEqual(rc, 1)
+        self.assertIn("LC_ID_DYLIB", stderr.getvalue())
+
+        # verify rejects a dylib whose LC_ID_DYLIB lost its @rpath name.
+        wrong_name_ipa = self.tmpdir / "wrong-name.ipa"
+        other_dylib = make_arm64_dylib(b"other id", id_name="@rpath/Other.dylib")
+        with zipfile.ZipFile(self.out_ipa, "r") as zin, zipfile.ZipFile(
+            wrong_name_ipa, "w", compression=zipfile.ZIP_DEFLATED
+        ) as zout:
+            for info in zin.infolist():
+                if info.filename == DYLIB_ENTRY:
+                    zout.writestr(info, other_dylib)
+                else:
+                    zout.writestr(info, zin.read(info))
+        buf = io.StringIO()
+        self.assertFalse(verify_ipa.verify_ipa(ipa=wrong_name_ipa, stream=buf))
+        self.assertIn("LC_ID_DYLIB name", buf.getvalue())
 
     def test_12_sign_helpers_mask_secrets(self) -> None:
         argv = sign_ipa.build_sign_argv(

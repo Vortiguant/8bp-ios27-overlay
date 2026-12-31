@@ -33,18 +33,24 @@ DEFAULT_DYLIB_NAME = "GameTools.dylib"
 
 # Fixed timestamp for modified/new zip entries so repeated packs are byte-stable.
 FIXED_DATE_TIME = (2026, 1, 1, 0, 0, 0)
-NEW_FILE_UNIX_ATTR = 0o100644 << 16
+# Frameworks in the source IPA are 0755; the injected dylib must match so the
+# on-device signer/launchd does not see an unexecutable payload.
+NEW_FILE_UNIX_ATTR = 0o100755 << 16
 
 MH_MAGIC_64 = 0xFEEDFACF
 CPU_TYPE_ARM64 = 0x0100000C
 MH_EXECUTE = 2
+MH_DYLIB = 6
 MACH_HEADER_SIZE = 32
 MAX_NCMDS = 10_000
 
 LC_LOAD_DYLIB = 0x0C
+LC_ID_DYLIB = 0x0D
 LC_SEGMENT_64 = 0x19
 DYLIB_CMD_HEADER_SIZE = 24
 DYLIB_TIMESTAMP = 2
+# Fallback only used by low-level helpers that are not given a dylib payload;
+# pack_ipa always copies the versions from the payload's LC_ID_DYLIB.
 DYLIB_VERSION = 0x00010000
 
 DYLIB_COMMAND_NAMES = {
@@ -123,11 +129,20 @@ def parse_macho(data: bytes) -> dict:
             raise MachOError(f"load command {index} at 0x{offset:x} has unaligned cmdsize {cmdsize}")
         if offset + cmdsize > end:
             raise MachOError(f"load command {index} at 0x{offset:x} overruns sizeofcmds end 0x{end:x}")
-        entry = {"index": index, "cmd": cmd, "cmdsize": cmdsize, "offset": offset, "name": None}
-        if cmd in DYLIB_COMMAND_NAMES:
+        entry = {
+            "index": index,
+            "cmd": cmd,
+            "cmdsize": cmdsize,
+            "offset": offset,
+            "name": None,
+            "timestamp": None,
+            "current_version": None,
+            "compatibility_version": None,
+        }
+        if cmd in DYLIB_COMMAND_NAMES or cmd == LC_ID_DYLIB:
             if cmdsize < DYLIB_CMD_HEADER_SIZE:
                 raise MachOError(f"dylib command {index} at 0x{offset:x} is shorter than 24 bytes")
-            nameoff = struct.unpack_from("<I", data, offset + 8)[0]
+            nameoff, timestamp, current, compat = struct.unpack_from("<IIII", data, offset + 8)
             if nameoff < DYLIB_CMD_HEADER_SIZE or nameoff >= cmdsize:
                 raise MachOError(f"dylib command {index} at 0x{offset:x} has invalid name offset {nameoff}")
             raw = data[offset + nameoff : offset + cmdsize]
@@ -135,6 +150,9 @@ def parse_macho(data: bytes) -> dict:
             if nul < 0:
                 raise MachOError(f"dylib command {index} at 0x{offset:x} has an unterminated name")
             entry["name"] = raw[:nul].decode("utf-8", errors="replace")
+            entry["timestamp"] = timestamp
+            entry["current_version"] = current
+            entry["compatibility_version"] = compat
         commands.append(entry)
         offset += cmdsize
 
@@ -194,7 +212,51 @@ def validate_arm64_macho(data: bytes, label: str = "payload") -> dict:
     return parsed
 
 
-def build_load_dylib_command(path: str) -> tuple[bytes, int]:
+def format_version(version: int) -> str:
+    """Render a packed Mach-O dylib version (X.Y.Z) for logs/manifests."""
+    major = (version >> 16) & 0xFFFF
+    minor = (version >> 8) & 0xFF
+    patch = version & 0xFF
+    return f"{major}.{minor}.{patch}"
+
+
+def parse_dylib_id(data: bytes, label: str = "dylib") -> dict:
+    """Return the LC_ID_DYLIB fields of an arm64 MH_DYLIB payload.
+
+    dyld refuses to load a client whose LC_LOAD_DYLIB compatibility_version is
+    higher than the dylib's own LC_ID_DYLIB compatibility_version, so the load
+    command we synthesize must copy these values from the real payload.
+    """
+    try:
+        parsed = validate_arm64_macho(data, label)
+    except MachOError:
+        raise
+    if parsed["filetype"] != MH_DYLIB:
+        raise MachOError(
+            f"{label}: filetype {parsed['filetype']} is not MH_DYLIB ({MH_DYLIB})"
+        )
+    ids = [cmd for cmd in parsed["commands"] if cmd["cmd"] == LC_ID_DYLIB]
+    if not ids:
+        raise MachOError(f"{label}: no LC_ID_DYLIB load command (cannot determine install name/version)")
+    if len(ids) > 1:
+        raise MachOError(f"{label}: {len(ids)} LC_ID_DYLIB load commands (expected exactly 1)")
+    cmd = ids[0]
+    if not cmd["name"]:
+        raise MachOError(f"{label}: LC_ID_DYLIB has an empty install name")
+    return {
+        "name": cmd["name"],
+        "timestamp": cmd["timestamp"],
+        "current_version": cmd["current_version"],
+        "compatibility_version": cmd["compatibility_version"],
+    }
+
+
+def build_load_dylib_command(
+    path: str,
+    *,
+    current_version: int = DYLIB_VERSION,
+    compatibility_version: int = DYLIB_VERSION,
+) -> tuple[bytes, int]:
     try:
         raw = path.encode("utf-8")
     except UnicodeEncodeError as exc:
@@ -203,6 +265,12 @@ def build_load_dylib_command(path: str) -> tuple[bytes, int]:
         raise PackError("dylib path contains a NUL byte")
     if len(raw) > _MAX_DYLIB_PATH_BYTES:
         raise PackError(f"dylib path is too long ({len(raw)} bytes)")
+    for label, value in (
+        ("current_version", current_version),
+        ("compatibility_version", compatibility_version),
+    ):
+        if not isinstance(value, int) or value < 0 or value > 0xFFFFFFFF:
+            raise PackError(f"invalid {label} {value!r} for LC_LOAD_DYLIB")
     cmdsize = DYLIB_CMD_HEADER_SIZE + ((len(raw) + 1 + 7) // 8) * 8
     header = struct.pack(
         "<IIIIII",
@@ -210,14 +278,20 @@ def build_load_dylib_command(path: str) -> tuple[bytes, int]:
         cmdsize,
         DYLIB_CMD_HEADER_SIZE,
         DYLIB_TIMESTAMP,
-        DYLIB_VERSION,
-        DYLIB_VERSION,
+        current_version,
+        compatibility_version,
     )
     padding = b"\x00" * (cmdsize - DYLIB_CMD_HEADER_SIZE - len(raw))
     return header + raw + padding, cmdsize
 
 
-def insert_load_dylib(pool: bytes, dylib_path: str) -> tuple[bytes, dict]:
+def insert_load_dylib(
+    pool: bytes,
+    dylib_path: str,
+    *,
+    current_version: int = DYLIB_VERSION,
+    compatibility_version: int = DYLIB_VERSION,
+) -> tuple[bytes, dict]:
     """Return a copy of `pool` with LC_LOAD_DYLIB(dylib_path) appended in place."""
     parsed = validate_arm64_macho(pool, "pool")
     limit = first_section_offset(pool, parsed)
@@ -232,7 +306,11 @@ def insert_load_dylib(pool: bytes, dylib_path: str) -> tuple[bytes, dict]:
     if dylib_path in existing:
         raise PackError(f"pool already has a dylib load command for {dylib_path!r}; refusing duplicate")
 
-    cmd_bytes, cmdsize = build_load_dylib_command(dylib_path)
+    cmd_bytes, cmdsize = build_load_dylib_command(
+        dylib_path,
+        current_version=current_version,
+        compatibility_version=compatibility_version,
+    )
     slack = limit - old_end
     if cmdsize > slack:
         raise PackError(
@@ -257,6 +335,8 @@ def insert_load_dylib(pool: bytes, dylib_path: str) -> tuple[bytes, dict]:
         "new_sizeofcmds": new_sizeofcmds,
         "command_offset": old_end,
         "cmdsize": cmdsize,
+        "current_version": current_version,
+        "compatibility_version": compatibility_version,
         "old_end": old_end,
         "new_end": new_end,
         "header_limit": limit,
@@ -345,11 +425,22 @@ def pack_ipa(
     dylib_bytes: bytes | None = None
     dylib_entry: str | None = None
     new_dylib_path: str | None = None
+    dylib_id: dict | None = None
     if dylib_p is not None:
         name = validate_dylib_name(name)
         dylib_bytes = _load_dylib_bytes(dylib_p, "dylib")
         new_dylib_path = "@rpath/" + name
         dylib_entry = FRAMEWORKS_PREFIX + name
+        try:
+            dylib_id = parse_dylib_id(dylib_bytes, "dylib")
+        except MachOError as exc:
+            raise PackError(str(exc)) from None
+        if dylib_id["name"] != new_dylib_path:
+            raise PackError(
+                f"dylib LC_ID_DYLIB install name {dylib_id['name']!r} does not match "
+                f"the injected path {new_dylib_path!r}; rebuild the dylib with "
+                f"-install_name {new_dylib_path} or pick a matching --name"
+            )
 
     shim_bytes: bytes | None = None
     if shim_p is not None:
@@ -412,9 +503,14 @@ def pack_ipa(
         new_libloader_sha = sha256_bytes(shim_bytes) if shim_bytes is not None else original_libloader_sha
 
         lc_info: dict | None = None
-        if dylib_bytes is not None and new_dylib_path is not None:
+        if dylib_bytes is not None and new_dylib_path is not None and dylib_id is not None:
             try:
-                new_pool, lc_info = insert_load_dylib(original_pool, new_dylib_path)
+                new_pool, lc_info = insert_load_dylib(
+                    original_pool,
+                    new_dylib_path,
+                    current_version=dylib_id["current_version"],
+                    compatibility_version=dylib_id["compatibility_version"],
+                )
             except MachOError as exc:
                 raise PackError(str(exc)) from None
         else:
@@ -488,6 +584,11 @@ def pack_ipa(
         "shim_size": len(shim_bytes) if shim_bytes is not None else None,
         "new_dylib_path": new_dylib_path,
         "dylib_frameworks_entry": dylib_entry,
+        "dylib_id_name": dylib_id["name"] if dylib_id is not None else None,
+        "dylib_current_version": dylib_id["current_version"] if dylib_id is not None else None,
+        "dylib_compatibility_version": dylib_id["compatibility_version"] if dylib_id is not None else None,
+        "load_current_version": lc_info["current_version"] if lc_info else None,
+        "load_compatibility_version": lc_info["compatibility_version"] if lc_info else None,
         "libloader_entry": LIBLOADER_ENTRY,
         "original_libloader_sha256": original_libloader_sha,
         "new_libloader_sha256": new_libloader_sha,
@@ -528,11 +629,16 @@ def _print_summary(manifest: dict) -> None:
     if manifest["new_dylib_path"]:
         print(
             f"lc:       + LC_LOAD_DYLIB {manifest['new_dylib_path']} "
-            f"({manifest['load_command_size']} B at {manifest['load_command_offset']:#x})"
+            f"({manifest['load_command_size']} B at {manifest['load_command_offset']:#x}, "
+            f"cur {format_version(manifest['load_current_version'])}, "
+            f"compat {format_version(manifest['load_compatibility_version'])})"
         )
         print(
             f"dylib:    {manifest['dylib_frameworks_entry']} "
-            f"({manifest['dylib_size']} B, sha256 {manifest['dylib_sha256']})"
+            f"({manifest['dylib_size']} B, sha256 {manifest['dylib_sha256']}, "
+            f"id {manifest['dylib_id_name']}, "
+            f"cur {format_version(manifest['dylib_current_version'])}, "
+            f"compat {format_version(manifest['dylib_compatibility_version'])})"
         )
     else:
         print("dylib:    not injected (--no-dylib)")
