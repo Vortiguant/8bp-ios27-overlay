@@ -150,8 +150,13 @@ def _classify(hsv: np.ndarray, cx: float, cy: float, r: float):
     return number, (not stripe), conf
 
 
-def detect_balls(frame_bgr, debug: bool = False) -> list[DetectedBall]:
-    """Detect balls on a BGR frame. Best-effort: returns [] when no table is found."""
+def detect_balls(frame_bgr, debug: bool = False, cal=None) -> list[DetectedBall]:
+    """Detect balls on a BGR frame. Best-effort: returns [] when no table is found.
+
+    ``cal`` is an optional Calibration (e.g. a manual 4-corner quad) that replaces
+    felt auto-calibration for the table geometry. Real camera frames whose felt
+    hue falls outside the default green window still work when ``cal`` is given.
+    """
     if frame_bgr is None or not hasattr(frame_bgr, "shape"):
         return []
     if getattr(frame_bgr, "ndim", 0) != 3 or frame_bgr.shape[2] != 3:
@@ -162,7 +167,8 @@ def detect_balls(frame_bgr, debug: bool = False) -> list[DetectedBall]:
 
     hsv = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2HSV)
     raw = felt_mask_hsv(hsv)
-    cal = calibration_from_felt_mask(raw, w, h)
+    if cal is None:
+        cal = calibration_from_felt_mask(raw, w, h)
     if cal is None:
         return []
     quad = cal.quad
@@ -199,12 +205,24 @@ def detect_balls(frame_bgr, debug: bool = False) -> list[DetectedBall]:
         cv2.circle(roi, (int(round(px)) - bx0, int(round(py)) - by0),
                    max(3, int(round(POCKET_EXCL_FACTOR * pr))), 0, -1)
 
-    # felt colour model: mean BGR over felt pixels inside the ROI
-    felt_sel = cv2.bitwise_and(raw[by0:by1, bx0:bx1], roi)
-    if cv2.countNonZero(felt_sel) < 200:
-        return []
+    # felt colour model: mean BGR over felt pixels inside the ROI; with a manual
+    # calibration under odd lighting the green-hue mask can be empty, so fall back
+    # to the per-channel median of the playing area (felt dominates that area).
     crop = frame_bgr[by0:by1, bx0:bx1]
-    mean = cv2.mean(crop, mask=felt_sel)
+    felt_sel = cv2.bitwise_and(raw[by0:by1, bx0:bx1], roi)
+    mean = None
+    roi_nz = cv2.countNonZero(roi)
+    # The green-hue mask must cover a meaningful share of the playing area; a few
+    # hundred stray pixels (e.g. blue balls under a hue shift) are not felt.
+    if cv2.countNonZero(felt_sel) >= max(200, int(0.05 * roi_nz)):
+        mean = cv2.mean(crop, mask=felt_sel)
+    elif roi_nz >= 200:
+        pix = crop[roi > 0]
+        if pix.shape[0] >= 200:
+            med = np.median(pix.reshape(-1, 3), axis=0)
+            mean = (float(med[0]), float(med[1]), float(med[2]), 0.0)
+    if mean is None:
+        return []
     fb, fg, fr = int(round(mean[0])), int(round(mean[1])), int(round(mean[2]))
 
     # non-felt mask: L1 colour distance from felt

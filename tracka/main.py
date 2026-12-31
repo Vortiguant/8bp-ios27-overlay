@@ -12,7 +12,7 @@ from typing import Any, Sequence
 import cv2
 import numpy as np
 
-from .capture import open_source
+from .capture import enumerate_devices, format_devices, open_source
 from .config import Config, STAGES, StageTimer, format_summary, from_args, parse_quad
 
 CALIB_INTERVAL = 60
@@ -234,16 +234,38 @@ def run(cfg: Config) -> int:
             return 2
 
     try:
-        source = open_source(cfg.source)
+        source = open_source(
+            cfg.source,
+            backend=cfg.backend,
+            width=cfg.width,
+            height=cfg.height,
+            fps=cfg.fps,
+            rotate=cfg.rotate,
+            read_timeout_ms=cfg.read_timeout_ms,
+        )
         source.open()
     except Exception as exc:
         print(f"error: cannot open source {cfg.source!r}: {exc}", file=sys.stderr)
         return 1
 
+    req_w = getattr(source, "requested_width", None)
+    req_h = getattr(source, "requested_height", None)
+    req_fps = getattr(source, "requested_fps", None)
+    if req_w is not None and (source.width != req_w or source.height != req_h
+                              or (req_fps is not None and abs(float(source.fps) - float(req_fps)) > 0.5)):
+        print(
+            f"note: {source.name} negotiated {source.width}x{source.height} @ {float(source.fps):.1f} fps "
+            f"(requested {req_w}x{req_h} @ {float(req_fps):.1f} fps)",
+            file=sys.stderr,
+        )
+
     overlay = None
     if cfg.show:
         try:
-            overlay = deps.Overlay(title="Pool Assistant", width=1280, height=720, win32=cfg.win32)
+            overlay = deps.Overlay(
+                title="Pool Assistant", width=1280, height=720, win32=cfg.win32,
+                x=cfg.overlay_x, y=cfg.overlay_y,
+            )
         except Exception as exc:
             print(f"warning: overlay unavailable ({exc}); continuing without a window", file=sys.stderr)
             overlay = None
@@ -300,7 +322,7 @@ def run(cfg: Config) -> int:
 
             # Detect + image->table conversion
             t0 = time.perf_counter()
-            detections = deps.detect_balls(frame, debug=cfg.debug)
+            detections = deps.detect_balls(frame, debug=cfg.debug, cal=cal)
             last_detections = len(detections)
             table_pts = None
             if cal is not None and detections:
@@ -400,6 +422,10 @@ def run(cfg: Config) -> int:
     wall = max(1e-9, time.perf_counter() - t_loop0)
     fps = frames / wall
     summary = timer.summary()
+    if frames == 0 and rc == 0:
+        reason = getattr(source, "last_error", "") or "source delivered no frames"
+        print(f"error: no frames captured from {cfg.source!r} ({reason})", file=sys.stderr)
+        rc = 1
 
     print(f"source: {cfg.source}   frames: {frames}   fps: {fps:.1f}")
     stage_text = format_summary(summary, STAGES)
@@ -414,6 +440,14 @@ def run(cfg: Config) -> int:
             "fps": round(float(fps), 3),
             "wall_s": round(float(wall), 4),
             "stages_ms": summary,
+            "capture": {
+                "name": getattr(source, "name", cfg.source),
+                "width": int(getattr(source, "width", 0) or 0),
+                "height": int(getattr(source, "height", 0) or 0),
+                "fps": float(getattr(source, "fps", 0.0) or 0.0),
+                "backend": str(getattr(source, "backend_used", "") or ""),
+                "rotate": int(cfg.rotate),
+            },
             "calibration": {
                 "mode": cal_mode,
                 "valid": cal is not None,
@@ -432,6 +466,10 @@ def run(cfg: Config) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     cfg = from_args(argv)
+    if cfg.list_devices:
+        print(format_devices(enumerate_devices(cfg.backend)))
+        if not cfg.source:
+            return 0
     return run(cfg)
 
 

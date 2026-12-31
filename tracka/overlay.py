@@ -391,10 +391,20 @@ def _as_bgr(frame_bgr: np.ndarray) -> np.ndarray | None:
 class Overlay:
     """PC-only overlay: click-through topmost Win32 layered window, or cv2.imshow fallback."""
 
-    def __init__(self, title: str = "Pool Assistant", width: int = 1280, height: int = 720, win32: bool = True) -> None:
+    def __init__(
+        self,
+        title: str = "Pool Assistant",
+        width: int = 1280,
+        height: int = 720,
+        win32: bool = True,
+        x: int | None = None,
+        y: int | None = None,
+    ) -> None:
         self.title = str(title)
         self.width = max(1, int(width))
         self.height = max(1, int(height))
+        self._req_x = None if x is None else int(x)
+        self._req_y = None if y is None else int(y)
 
         self._hwnd: int | None = None
         self._hinst: Any = None
@@ -477,10 +487,21 @@ class Overlay:
         screen_h = int(_user32.GetSystemMetrics(1))
         if screen_w <= 0 or screen_h <= 0:
             raise RuntimeError("no display metrics available")
-        self._win_w = max(1, min(self.width, screen_w))
-        self._win_h = max(1, min(self.height, screen_h))
-        self._x = max(0, (screen_w - self._win_w) // 2)
-        self._y = max(0, (screen_h - self._win_h) // 2)
+        # Virtual-screen bounds (multi-monitor): SM_XVIRTUALSCREEN..SM_CYVIRTUALSCREEN.
+        vx = int(_user32.GetSystemMetrics(76))
+        vy = int(_user32.GetSystemMetrics(77))
+        vw = int(_user32.GetSystemMetrics(78)) or screen_w
+        vh = int(_user32.GetSystemMetrics(79)) or screen_h
+        self._win_w = max(1, min(self.width, vw))
+        self._win_h = max(1, min(self.height, vh))
+        if self._req_x is not None or self._req_y is not None:
+            rx = self._req_x if self._req_x is not None else vx + (vw - self._win_w) // 2
+            ry = self._req_y if self._req_y is not None else vy + (vh - self._win_h) // 2
+            self._x = max(vx, min(int(rx), vx + vw - self._win_w))
+            self._y = max(vy, min(int(ry), vy + vh - self._win_h))
+        else:
+            self._x = max(0, (screen_w - self._win_w) // 2)
+            self._y = max(0, (screen_h - self._win_h) // 2)
 
         ex_style = (
             _WS_EX_LAYERED | _WS_EX_TOPMOST | _WS_EX_TRANSPARENT

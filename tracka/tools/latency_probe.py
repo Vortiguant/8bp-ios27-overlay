@@ -44,6 +44,15 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--quad", default="", metavar='"x1,y1;x2,y2;x3,y3;x4,y4"',
                         help="optional manual calibration quad override")
+    parser.add_argument("--width", type=int, default=1920, help="requested capture width (device sources)")
+    parser.add_argument("--height", type=int, default=1080, help="requested capture height (device sources)")
+    parser.add_argument("--fps", type=float, default=60.0, help="requested capture fps (device sources)")
+    parser.add_argument("--backend", choices=("auto", "dshow", "msmf"), default="auto",
+                        help="capture backend override (device sources)")
+    parser.add_argument("--rotate", type=int, choices=(0, 90, 180, 270), default=0,
+                        help="rotate captured frames clockwise (device sources)")
+    parser.add_argument("--read-timeout-ms", type=int, default=2000,
+                        help="live source read timeout in ms")
     parser.add_argument("--debug", action="store_true", help="pass debug=True to the detector")
     return parser
 
@@ -90,6 +99,12 @@ def main(argv=None) -> int:
     ns = parser.parse_args(argv)
     if ns.frames < 0:
         parser.error("--frames must be >= 0")
+    if ns.width <= 0 or ns.height <= 0:
+        parser.error("--width and --height must be > 0")
+    if not (ns.fps > 0.0):
+        parser.error("--fps must be > 0")
+    if ns.read_timeout_ms <= 0:
+        parser.error("--read-timeout-ms must be > 0")
 
     deps = _load_deps()
 
@@ -102,7 +117,15 @@ def main(argv=None) -> int:
             return 2
 
     try:
-        source = open_source(ns.source)
+        source = open_source(
+            ns.source,
+            backend=ns.backend,
+            width=ns.width,
+            height=ns.height,
+            fps=ns.fps,
+            rotate=ns.rotate,
+            read_timeout_ms=ns.read_timeout_ms,
+        )
         source.open()
     except Exception as exc:
         print(f"error: cannot open source {ns.source!r}: {exc}", file=sys.stderr)
@@ -139,7 +162,7 @@ def main(argv=None) -> int:
             timer.add("calibrate", (time.perf_counter() - t0) * 1000.0)
 
             t0 = time.perf_counter()
-            detections = deps["detect_balls"](frame, debug=ns.debug)
+            detections = deps["detect_balls"](frame, debug=ns.debug, cal=cal)
             table_pts = None
             if cal is not None and detections:
                 try:

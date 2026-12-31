@@ -9,6 +9,10 @@ from typing import Sequence
 import numpy as np
 
 STAGES = ("capture", "calibrate", "detect", "solve", "draw")
+DEFAULT_WIDTH = 1920
+DEFAULT_HEIGHT = 1080
+DEFAULT_FPS = 60.0
+DEFAULT_READ_TIMEOUT_MS = 2000
 
 
 @dataclass
@@ -21,6 +25,15 @@ class Config:
     calib_quad: str = ""
     debug: bool = False
     save: str = ""
+    width: int = DEFAULT_WIDTH
+    height: int = DEFAULT_HEIGHT
+    fps: float = DEFAULT_FPS
+    backend: str = "auto"
+    rotate: int = 0
+    read_timeout_ms: int = DEFAULT_READ_TIMEOUT_MS
+    overlay_x: int | None = None
+    overlay_y: int | None = None
+    list_devices: bool = False
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -30,15 +43,70 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--source",
-        required=True,
+        default="",
         metavar="SPEC",
-        help="video source: 'file:<path>', 'dshow:<idx>', or a bare file path",
+        help=(
+            "video source: 'file:<path>', bare file path, 'dshow:<idx|name>', "
+            "'msmf:<idx|name>', or a bare device index like '0'"
+        ),
+    )
+    parser.add_argument(
+        "--list-devices",
+        action="store_true",
+        help="list capture devices visible to OpenCV/DirectShow/MSMF and exit",
     )
     parser.add_argument("--headless", action="store_true", help="run the pipeline without any window")
     parser.add_argument(
         "--no-win32",
         action="store_true",
         help="do not use the Win32 layered overlay; use the cv2.imshow window instead",
+    )
+    parser.add_argument(
+        "--width",
+        type=int,
+        default=DEFAULT_WIDTH,
+        metavar="PX",
+        help=f"requested capture width for device sources (default {DEFAULT_WIDTH})",
+    )
+    parser.add_argument(
+        "--height",
+        type=int,
+        default=DEFAULT_HEIGHT,
+        metavar="PX",
+        help=f"requested capture height for device sources (default {DEFAULT_HEIGHT})",
+    )
+    parser.add_argument(
+        "--fps",
+        type=float,
+        default=DEFAULT_FPS,
+        metavar="RATE",
+        help=f"requested capture frame rate for device sources (default {DEFAULT_FPS:g})",
+    )
+    parser.add_argument(
+        "--backend",
+        choices=("auto", "dshow", "msmf"),
+        default="auto",
+        help="capture backend override for device sources (default: auto = DirectShow then MSMF)",
+    )
+    parser.add_argument(
+        "--rotate",
+        type=int,
+        choices=(0, 90, 180, 270),
+        default=0,
+        help="rotate captured frames clockwise by this many degrees (default 0)",
+    )
+    parser.add_argument(
+        "--read-timeout-ms",
+        type=int,
+        default=DEFAULT_READ_TIMEOUT_MS,
+        metavar="MS",
+        help=f"live source read timeout in milliseconds (default {DEFAULT_READ_TIMEOUT_MS})",
+    )
+    parser.add_argument(
+        "--overlay-pos",
+        default="",
+        metavar="X,Y",
+        help="top-left position of the Win32 overlay window in screen pixels (default: centered)",
     )
     parser.add_argument(
         "--max-frames",
@@ -99,19 +167,51 @@ def parse_quad(spec: str) -> np.ndarray:
     return arr
 
 
+def parse_overlay_pos(spec: str) -> tuple[int, int] | None:
+    """Parse 'x,y' into (x, y) screen pixels; empty string -> None."""
+    text = str(spec or "").strip()
+    if not text:
+        return None
+    parts = [p.strip() for p in text.split(",")]
+    if len(parts) != 2:
+        raise ValueError(f"expected 'x,y', got {spec!r}")
+    try:
+        x, y = int(parts[0]), int(parts[1])
+    except ValueError as exc:
+        raise ValueError(f"non-integer overlay position: {spec!r}") from exc
+    if x < 0 or y < 0:
+        raise ValueError("overlay position must be >= 0")
+    return x, y
+
+
 def from_args(argv: Sequence[str] | None = None) -> Config:
     parser = build_parser()
     ns = parser.parse_args(list(argv) if argv is not None else None)
+    source = (ns.source or "").strip()
+    if not source and not ns.list_devices:
+        parser.error("--source is required (unless --list-devices is given)")
     if ns.max_frames < 0:
         parser.error("--max-frames must be >= 0")
+    if ns.width <= 0 or ns.height <= 0:
+        parser.error("--width and --height must be > 0")
+    if not (math.isfinite(ns.fps) and ns.fps > 0.0):
+        parser.error("--fps must be > 0")
+    if ns.read_timeout_ms <= 0:
+        parser.error("--read-timeout-ms must be > 0")
     quad = (ns.quad or "").strip()
     if quad:
         try:
             parse_quad(quad)
         except ValueError as exc:
             parser.error(f"--quad: {exc}")
+    overlay_pos = None
+    if (ns.overlay_pos or "").strip():
+        try:
+            overlay_pos = parse_overlay_pos(ns.overlay_pos)
+        except ValueError as exc:
+            parser.error(f"--overlay-pos: {exc}")
     return Config(
-        source=ns.source,
+        source=source,
         show=not ns.headless,
         win32=not ns.no_win32,
         max_frames=int(ns.max_frames),
@@ -119,6 +219,15 @@ def from_args(argv: Sequence[str] | None = None) -> Config:
         calib_quad=quad,
         debug=bool(ns.debug),
         save=ns.save or "",
+        width=int(ns.width),
+        height=int(ns.height),
+        fps=float(ns.fps),
+        backend=str(ns.backend),
+        rotate=int(ns.rotate),
+        read_timeout_ms=int(ns.read_timeout_ms),
+        overlay_x=overlay_pos[0] if overlay_pos is not None else None,
+        overlay_y=overlay_pos[1] if overlay_pos is not None else None,
+        list_devices=bool(ns.list_devices),
     )
 
 

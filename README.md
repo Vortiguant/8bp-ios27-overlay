@@ -19,12 +19,12 @@ Read `PLAN.md` (v2) and `ROADMAP.md` (v2) first. Evidence lives in `research/`.
 Track A (works here, needs numpy/opencv):
 
 ```
-python -m unittest discover -s tracka/tests -t .            # 56 tests
+python -m unittest discover -s tracka/tests -t .            # 80 tests
 python -m tracka.main --source file:clip.mp4 --headless --max-frames 15 --stats stats.json --save out.mp4
 python -m tracka.tools.latency_probe --source file:clip.mp4 --frames 30
 ```
 
-Live capture: `--source dshow:0` (iPhone USB-C DP → HDMI → MS2130/MS2131 card, MJPG 1080p60).
+Live capture: `python -m tracka.main --source dshow:0 --width 1920 --height 1080 --fps 60` (iPhone USB-C DP → HDMI → MS2130/MS2131 card, MJPG 1080p60; `--list-devices`, `--backend msmf`, `--rotate`, `--quad`, `--overlay-pos` — see `tracka/README.md`).
 
 Track B (needs GitHub Actions macOS for the dylib):
 
