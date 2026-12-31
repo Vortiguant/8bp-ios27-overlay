@@ -2,13 +2,14 @@
 #import <Foundation/Foundation.h>
 
 #include "VersionFence.h"
+#include "Offsets.h"
 
 #include <atomic>
 #include <cstring>
 
 namespace {
 
-constexpr const char *kExpectedVersion = "56.36.1";
+constexpr const char *kExpectedVersion = GAMETOOLS_OFFSETS_VERSION;
 std::atomic<int> gFenceState{0}; // 0 = unknown, 1 = ok, 2 = mismatch
 
 } // namespace

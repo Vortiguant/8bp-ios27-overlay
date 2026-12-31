@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "AimGeometry.h"
 #include "Offsets.h"
 #include "Probe.h"
 #include "VersionFence.h"
@@ -27,16 +28,11 @@ namespace {
 //   kTable_Balls, kTable_TableProperties, kTable_Paused, kTable_CollisionBounds,
 //   kTenByFiveTableProperties_mPockets, kTenByFiveNarrowTableProperties_mPockets,
 //   kBallPhysics_PositionX..Mass (absolute from Ball *), kVisualGuide_AimAngle.
-constexpr double kSettleEps = 0.05;          // table units / s
-constexpr double kDefaultBallRadius = 3.800475;
-constexpr double kFallbackPockets[kSnapshotMaxPockets][2] = {
-    {0.0, 0.0},     {127.0, 0.0},   {254.0, 0.0},
-    {0.0, 127.0},   {127.0, 127.0}, {254.0, 127.0},
-};
+constexpr double kSettleEps = 0.05; // table units / s
 
 std::atomic<uint32_t> gSeq{0};
 Snapshot gShared{};
-NSTimer *gTimer = nil;
+[[maybe_unused]] NSTimer *gTimer = nil;
 
 using SharedGMFn = void *(*)(id, SEL);
 using GetStateIdFn = int (*)(id, SEL);
@@ -45,6 +41,27 @@ using SetEnglishFn = void (*)(id, SEL, double, double);
 
 IMP gPowerOrig = nullptr;
 IMP gEnglishOrig = nullptr;
+
+// Guard raw ivar pointers before dereferencing or messaging them. Not a
+// guarantee against a stale but mapped object, but rejects null/garbage and
+// misaligned pointers that would fault the process outright.
+inline bool PlausiblePtr(const void *p) {
+    const uintptr_t v = reinterpret_cast<uintptr_t>(p);
+    if (v < 0x10000u) {
+        return false;
+    }
+    if ((v & 0x7u) != 0u) {
+        return false;
+    }
+    if (v >= static_cast<uintptr_t>(0x0000800000000000ULL)) {
+        return false;
+    }
+    return true;
+}
+
+inline bool PlausibleObj(const void *p) {
+    return PlausiblePtr(p);
+}
 
 template <typename T>
 inline T ReadAt(const char *base, size_t off) {
@@ -63,7 +80,7 @@ inline const char *RawBytes(__unsafe_unretained id obj) {
     return reinterpret_cast<const char *>((__bridge const void *)obj);
 }
 
-inline __unsafe_unretained id GetSharedGameManager(Class gmClass) {
+inline id GetSharedGameManager(Class gmClass) {
     static SEL sShared = nullptr;
     if (sShared == nullptr) {
         sShared = sel_registerName("sharedGameManager");
@@ -86,9 +103,9 @@ void Publish(const Snapshot &s) {
 }
 
 void FillFallbackPockets(Snapshot &s) {
-    for (int i = 0; i < kSnapshotMaxPockets; ++i) {
-        s.pockets[i][0] = kFallbackPockets[i][0];
-        s.pockets[i][1] = kFallbackPockets[i][1];
+    for (int i = 0; i < kSnapshotMaxPockets && i < aim::kPocketCount; ++i) {
+        s.pockets[i][0] = aim::kPockets[i].x;
+        s.pockets[i][1] = aim::kPockets[i].y;
     }
     s.pocketCount = kSnapshotMaxPockets;
     s.pocketsFromTable = 0;
@@ -98,7 +115,7 @@ void FillFallbackPockets(Snapshot &s) {
 // Only touches known classes; caller wraps in @try/@catch and falls back on failure.
 bool ReadPocketsFromTable(const char *table, Snapshot &s) {
     const void *propsPtr = ReadPtrAt(table, offsets::kTable_mTableProperties);
-    if (propsPtr == nullptr) {
+    if (!PlausibleObj(propsPtr)) {
         return false;
     }
     __unsafe_unretained id props = (__bridge id)propsPtr;
@@ -120,10 +137,15 @@ bool ReadPocketsFromTable(const char *table, Snapshot &s) {
     const char *p = RawBytes(props);
     const char *begin = static_cast<const char *>(ReadPtrAt(p, pocketOff));
     const char *end = static_cast<const char *>(ReadPtrAt(p, pocketOff + sizeof(void *)));
-    if (begin == nullptr || end == nullptr || end <= begin) {
+    if (!PlausiblePtr(begin) || !PlausiblePtr(end)) {
         return false;
     }
-    const uintptr_t bytes = static_cast<uintptr_t>(end - begin);
+    const uintptr_t beginAddr = reinterpret_cast<uintptr_t>(begin);
+    const uintptr_t endAddr = reinterpret_cast<uintptr_t>(end);
+    if (endAddr <= beginAddr) {
+        return false;
+    }
+    const uintptr_t bytes = endAddr - beginAddr;
     if (bytes != static_cast<uintptr_t>(kSnapshotMaxPockets) * 16u) {
         return false;
     }
@@ -151,7 +173,7 @@ bool ReadPocketsFromTable(const char *table, Snapshot &s) {
 
 void FillBalls(const char *table, Snapshot &s) {
     const void *ballsPtr = ReadPtrAt(table, offsets::kTable_mBalls);
-    if (ballsPtr == nullptr) {
+    if (!PlausibleObj(ballsPtr)) {
         return;
     }
     __unsafe_unretained NSArray *balls = (__bridge NSArray *)ballsPtr;
@@ -161,7 +183,7 @@ void FillBalls(const char *table, Snapshot &s) {
     }
     for (NSUInteger i = 0; i < count; ++i) {
         __unsafe_unretained id ball = [balls objectAtIndex:i];
-        if (ball == nil) {
+        if (!PlausibleObj((__bridge const void *)ball)) {
             continue;
         }
         const char *b = RawBytes(ball);
@@ -192,7 +214,7 @@ void FillBalls(const char *table, Snapshot &s) {
         out.mass = ReadAt<double>(b, offsets::kBallPhysics_Mass);
         if (!std::isfinite(out.velX)) out.velX = 0.0;
         if (!std::isfinite(out.velY)) out.velY = 0.0;
-        if (!std::isfinite(out.radius) || out.radius <= 0.0 || out.radius > 100.0) out.radius = kDefaultBallRadius;
+        if (!std::isfinite(out.radius) || out.radius <= 0.0 || out.radius > 100.0) out.radius = aim::TableGeom{}.ballRadius;
         if (!std::isfinite(out.spinX)) out.spinX = 0.0;
         if (!std::isfinite(out.spinY)) out.spinY = 0.0;
         if (!std::isfinite(out.spinZ)) out.spinZ = 0.0;
@@ -219,7 +241,7 @@ void FillFromGame(Snapshot &s) {
     s.hasEnteredPlayerTurn = ReadFlag(g, offsets::kGameManager_mHasEnteredPlayerTurn);
 
     const void *smPtr = ReadPtrAt(g, offsets::kGameManager_StateManager);
-    if (smPtr != nullptr) {
+    if (PlausibleObj(smPtr)) {
         __unsafe_unretained id sm = (__bridge id)smPtr;
         static SEL sStateId = nullptr;
         if (sStateId == nullptr) {
@@ -229,7 +251,7 @@ void FillFromGame(Snapshot &s) {
     }
 
     const void *cuePtr = ReadPtrAt(g, offsets::kGameManager_mVisualCue);
-    if (cuePtr != nullptr) {
+    if (PlausibleObj(cuePtr)) {
         const char *c = static_cast<const char *>(cuePtr);
         s.cuePowerMode = ReadFlag(c, offsets::kVisualCue_mPowerMode);
         s.cueEnabled = ReadFlag(c, offsets::kVisualCue_mEnabled);
@@ -238,7 +260,7 @@ void FillFromGame(Snapshot &s) {
         const double power = ReadAt<double>(c, offsets::kVisualCue_mPower);
         s.cuePower = std::isfinite(power) ? power : 0.0;
         const void *vg = ReadPtrAt(c, offsets::kVisualCue_mVisualGuide);
-        if (vg != nullptr) {
+        if (PlausiblePtr(vg)) {
             const double aim = ReadAt<double>(static_cast<const char *>(vg), offsets::kVisualGuide_AimAngle);
             if (std::isfinite(aim)) {
                 s.aimRad = aim;
@@ -248,7 +270,7 @@ void FillFromGame(Snapshot &s) {
     }
 
     const void *engPtr = ReadPtrAt(g, offsets::kGameManager_mVisualEnglishControl);
-    if (engPtr != nullptr) {
+    if (PlausibleObj(engPtr)) {
         const char *e = static_cast<const char *>(engPtr);
         const double sx = ReadAt<double>(e, offsets::kVisualEnglishControl_mEnglish + 0u);
         const double sy = ReadAt<double>(e, offsets::kVisualEnglishControl_mEnglish + 8u);
@@ -257,7 +279,7 @@ void FillFromGame(Snapshot &s) {
     }
 
     const void *tablePtr = ReadPtrAt(g, offsets::kGameManager_mTable);
-    if (tablePtr == nullptr) {
+    if (!PlausibleObj(tablePtr)) {
         return;
     }
     const char *t = static_cast<const char *>(tablePtr);
@@ -329,36 +351,41 @@ void ReplacementSetEnglish(__unsafe_unretained id self, SEL cmd, double x, doubl
 }
 
 bool WriteEnglish(double x, double y) {
-    Class gmClass = objc_getClass("GameManager");
-    if (gmClass == nullptr) return false;
-    __unsafe_unretained id gm = GetSharedGameManager(gmClass);
-    if (gm == nil) return false;
-    const void *engPtr = ReadPtrAt(RawBytes(gm), offsets::kGameManager_mVisualEnglishControl);
-    if (engPtr == nullptr) return false;
-    __unsafe_unretained id eng = (__bridge id)engPtr;
-    SEL sel = sel_registerName("setEnglish:");
-    Method m = class_getInstanceMethod(object_getClass(eng), sel);
-    if (m == nullptr) return false;
-    IMP orig = method_getImplementation(m);
-    if (orig == nullptr) return false;
-
-    gEnglishOrig = orig;
     bool ok = false;
-    IMP replaced = method_setImplementation(m, reinterpret_cast<IMP>(&ReplacementSetEnglish));
-    gEnglishOrig = replaced;
     @try {
-        reinterpret_cast<SetEnglishFn>(replaced)(eng, sel, x, y);
-        const char *e = RawBytes(eng);
-        const double bx = ReadAt<double>(e, offsets::kVisualEnglishControl_mEnglish + 0u);
-        const double by = ReadAt<double>(e, offsets::kVisualEnglishControl_mEnglish + 8u);
-        ok = std::isfinite(bx) && std::isfinite(by) &&
-             std::fabs(bx - x) <= 1.0e-6 && std::fabs(by - y) <= 1.0e-6;
+        Class gmClass = objc_getClass("GameManager");
+        if (gmClass == nullptr) return false;
+        __unsafe_unretained id gm = GetSharedGameManager(gmClass);
+        if (!PlausibleObj((__bridge const void *)gm)) return false;
+        const void *engPtr = ReadPtrAt(RawBytes(gm), offsets::kGameManager_mVisualEnglishControl);
+        if (!PlausibleObj(engPtr)) return false;
+        __unsafe_unretained id eng = (__bridge id)engPtr;
+        SEL sel = sel_registerName("setEnglish:");
+        Method m = class_getInstanceMethod(object_getClass(eng), sel);
+        if (m == nullptr) return false;
+        IMP orig = method_getImplementation(m);
+        if (orig == nullptr) return false;
+
+        gEnglishOrig = orig;
+        IMP replaced = method_setImplementation(m, reinterpret_cast<IMP>(&ReplacementSetEnglish));
+        gEnglishOrig = replaced;
+        @try {
+            reinterpret_cast<SetEnglishFn>(replaced)(eng, sel, x, y);
+            const char *e = RawBytes(eng);
+            const double bx = ReadAt<double>(e, offsets::kVisualEnglishControl_mEnglish + 0u);
+            const double by = ReadAt<double>(e, offsets::kVisualEnglishControl_mEnglish + 8u);
+            ok = std::isfinite(bx) && std::isfinite(by) &&
+                 std::fabs(bx - x) <= 1.0e-6 && std::fabs(by - y) <= 1.0e-6;
+        } @catch (id exc) {
+            (void)exc;
+            ok = false;
+        } @finally {
+            method_setImplementation(m, replaced);
+            gEnglishOrig = nullptr;
+        }
     } @catch (id exc) {
         (void)exc;
         ok = false;
-    } @finally {
-        method_setImplementation(m, replaced);
-        gEnglishOrig = nullptr;
     }
     return ok;
 }
@@ -409,16 +436,19 @@ Snapshot ProbeLatest(void) {
 }
 
 bool ProbeIsMyTurn(const Snapshot &s) {
-    return s.stateId == 4 && s.hasEnteredPlayerTurn != 0 && s.paused == 0 &&
-           s.cueValid != 0 && s.cueEnabled != 0 && s.cueInputActive != 0 &&
-           s.cueAimEnabled != 0;
+    return s.stateId == 4 && (s.gameMode == 5 || s.gameMode == 7) &&
+           s.hasEnteredPlayerTurn != 0 && s.paused == 0 && s.cueValid != 0 &&
+           s.cueEnabled != 0 && s.cueInputActive != 0 && s.cueAimEnabled != 0;
 }
 
 bool ProbeIsSettled(const Snapshot &s) {
     for (int32_t i = 0; i < s.ballCount && i < kSnapshotMaxBalls; ++i) {
         const BallSnapshot &b = s.balls[i];
+        if (b.state == 4) {
+            return false; // pocket animation still running
+        }
         if (b.state != 1) {
-            continue;
+            continue; // 2 = potted and stays set; other states ignored
         }
         if (std::fabs(b.velX) > kSettleEps || std::fabs(b.velY) > kSettleEps) {
             return false;
@@ -434,21 +464,28 @@ bool ProbeWriteAimRad(double aimRad) {
     if (![NSThread isMainThread]) {
         return false;
     }
+    bool ok = false;
     @autoreleasepool {
-        Class gmClass = objc_getClass("GameManager");
-        if (gmClass == nullptr) return false;
-        __unsafe_unretained id gm = GetSharedGameManager(gmClass);
-        if (gm == nil) return false;
-        const void *cuePtr = ReadPtrAt(RawBytes(gm), offsets::kGameManager_mVisualCue);
-        if (cuePtr == nullptr) return false;
-        const void *vg = ReadPtrAt(static_cast<const char *>(cuePtr), offsets::kVisualCue_mVisualGuide);
-        if (vg == nullptr) return false;
-        char *guide = const_cast<char *>(static_cast<const char *>(vg));
-        volatile double *slot = reinterpret_cast<volatile double *>(guide + offsets::kVisualGuide_AimAngle);
-        *slot = aimRad;
-        const double back = *slot;
-        return std::memcmp(&back, &aimRad, sizeof(double)) == 0;
+        @try {
+            Class gmClass = objc_getClass("GameManager");
+            if (gmClass == nullptr) return false;
+            __unsafe_unretained id gm = GetSharedGameManager(gmClass);
+            if (!PlausibleObj((__bridge const void *)gm)) return false;
+            const void *cuePtr = ReadPtrAt(RawBytes(gm), offsets::kGameManager_mVisualCue);
+            if (!PlausibleObj(cuePtr)) return false;
+            const void *vg = ReadPtrAt(static_cast<const char *>(cuePtr), offsets::kVisualCue_mVisualGuide);
+            if (!PlausiblePtr(vg)) return false;
+            char *guide = const_cast<char *>(static_cast<const char *>(vg));
+            volatile double *slot = reinterpret_cast<volatile double *>(guide + offsets::kVisualGuide_AimAngle);
+            *slot = aimRad;
+            const double back = *slot;
+            ok = std::memcmp(&back, &aimRad, sizeof(double)) == 0;
+        } @catch (id exc) {
+            (void)exc;
+            ok = false;
+        }
     }
+    return ok;
 }
 
 bool ProbeSetPower(double power) {
@@ -460,37 +497,42 @@ bool ProbeSetPower(double power) {
     if (![NSThread isMainThread]) {
         return false;
     }
+    bool ok = false;
     @autoreleasepool {
-        Class gmClass = objc_getClass("GameManager");
-        if (gmClass == nullptr) return false;
-        __unsafe_unretained id gm = GetSharedGameManager(gmClass);
-        if (gm == nil) return false;
-        const void *cuePtr = ReadPtrAt(RawBytes(gm), offsets::kGameManager_mVisualCue);
-        if (cuePtr == nullptr) return false;
-        __unsafe_unretained id cue = (__bridge id)cuePtr;
-        SEL sel = sel_registerName("setPower:");
-        Method m = class_getInstanceMethod(object_getClass(cue), sel);
-        if (m == nullptr) return false;
-        IMP orig = method_getImplementation(m);
-        if (orig == nullptr) return false;
-
-        gPowerOrig = orig;
-        bool ok = false;
-        IMP replaced = method_setImplementation(m, reinterpret_cast<IMP>(&ReplacementSetPower));
-        gPowerOrig = replaced;
         @try {
-            reinterpret_cast<SetPowerFn>(replaced)(cue, sel, power);
-            const double back = ReadAt<double>(RawBytes(cue), offsets::kVisualCue_mPower);
-            ok = std::isfinite(back) && std::fabs(back - power) <= 1.0e-6;
+            Class gmClass = objc_getClass("GameManager");
+            if (gmClass == nullptr) return false;
+            __unsafe_unretained id gm = GetSharedGameManager(gmClass);
+            if (!PlausibleObj((__bridge const void *)gm)) return false;
+            const void *cuePtr = ReadPtrAt(RawBytes(gm), offsets::kGameManager_mVisualCue);
+            if (!PlausibleObj(cuePtr)) return false;
+            __unsafe_unretained id cue = (__bridge id)cuePtr;
+            SEL sel = sel_registerName("setPower:");
+            Method m = class_getInstanceMethod(object_getClass(cue), sel);
+            if (m == nullptr) return false;
+            IMP orig = method_getImplementation(m);
+            if (orig == nullptr) return false;
+
+            gPowerOrig = orig;
+            IMP replaced = method_setImplementation(m, reinterpret_cast<IMP>(&ReplacementSetPower));
+            gPowerOrig = replaced;
+            @try {
+                reinterpret_cast<SetPowerFn>(replaced)(cue, sel, power);
+                const double back = ReadAt<double>(RawBytes(cue), offsets::kVisualCue_mPower);
+                ok = std::isfinite(back) && std::fabs(back - power) <= 1.0e-6;
+            } @catch (id exc) {
+                (void)exc;
+                ok = false;
+            } @finally {
+                method_setImplementation(m, replaced);
+                gPowerOrig = nullptr;
+            }
         } @catch (id exc) {
             (void)exc;
             ok = false;
-        } @finally {
-            method_setImplementation(m, replaced);
-            gPowerOrig = nullptr;
         }
-        return ok;
     }
+    return ok;
 }
 
 bool ProbeSetEnglish(double spinX, double spinY) {

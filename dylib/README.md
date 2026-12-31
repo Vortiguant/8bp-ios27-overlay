@@ -45,7 +45,7 @@ Outputs in `<dist>/`:
 - `sha256sums.txt` — SHA-256 of both binaries; commit the file produced by the release build, or
   regenerate locally with `shasum -a 256 GameTools.dylib libloader`.
 
-CI: `.github/workflows/build.yml` runs `host-tests` (macos-14) and `ios-build` (macos-14, after
+CI: `.github/workflows/build.yml` runs `host-tests` (macos-15) and `ios-build` (macos-15, after
 `tools/gen_offsets.py --check`, runs `build.sh` and uploads the three artifacts). No secrets are
 used in CI; signing is a separate local step.
 
@@ -148,9 +148,9 @@ because the SDK lacks the header symbol) or `UIScreen.isCaptured` is true. It al
   implausible value falls back to the contract pocket centres and sets `pocketsFromTable = 0`.
 - `aim::kPockets` (the solver's pocket centres) is used for solving and pocket rings, not the
   snapshot pockets, matching the solver contract.
-- `aim::AimRay` takes its direction from the cue ball's velocity entry; while the table is
-  settled (pre-shot) that velocity is zero, so Aim Ray shows nothing until the cue ball moves.
-  The polyline returned by the solver is drawn as-is.
+- `aim::AimRay` takes its direction from the cue ball's velocity entry; `Overlay.mm` feeds the
+  current `aimRad` as that velocity so the ray renders pre-shot as well. The polyline returned by
+  the solver is drawn as-is.
 - Auto-aim writes the raw heading (radians, 0 = +x, positive toward +y) to `VisualGuide+0x28`;
   `VisualGuide` is treated as a raw C++ pointer with no vtable/refcount.
 - `ProbeLatest()` uses a seqlock and returns a zeroed snapshot if 16 retries race, which makes

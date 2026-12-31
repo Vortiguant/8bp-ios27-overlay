@@ -1,7 +1,6 @@
 #pragma once
 // Produce a read-only snapshot of the live 8 Ball Pool table state.
-// Pure C++ interface (no Apple types). All functions are main-thread only
-// except ProbeLatest(), which is lock-free and safe from any thread.
+// Pure C++ interface (no Apple types). All functions are main-thread only.
 #include <cstdint>
 
 constexpr int kSnapshotMaxBalls = 16;
@@ -51,13 +50,14 @@ struct Snapshot {
 // Safe to call from a constructor; must end up on the main thread.
 void ProbeStart(void);
 
-// Lock-free seqlock read of the latest published snapshot.
+// Read the latest snapshot published by the main-runloop sampler (main thread only).
 Snapshot ProbeLatest(void);
 
-// Drawing gate: stateId == 4, entered player turn, not paused, cue live and aim input enabled.
+// Drawing gate: stateId == 4, player-turn mode, entered player turn, not paused,
+// cue live and aim input enabled.
 bool ProbeIsMyTurn(const Snapshot& s);
 
-// True when no on-table ball moves faster than epsilon.
+// True when no on-table ball moves faster than epsilon and none is mid-pocket.
 bool ProbeIsSettled(const Snapshot& s);
 
 // Guarded writers (main thread only, fail closed unless fence_ok()).

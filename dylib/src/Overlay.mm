@@ -188,7 +188,8 @@ static bool GTBuildProjection(UIWindow *overlayWindow, UIWindowScene *scene, GTA
 
     // Aspect-fit the 254 x 127 table into the GL view's points, y-down, then let the
     // view map its points to window space. Calibrated entries above override this.
-    const double tw = 254.0, th = 127.0;
+    const aim::TableGeom geom{};
+    const double tw = geom.w, th = geom.h;
     const double scale = std::fmin(static_cast<double>(vb.size.width) / tw, static_cast<double>(vb.size.height) / th);
     if (!(scale > 0.0) || !std::isfinite(scale)) return false;
     const double ox = static_cast<double>(vb.origin.x) + (static_cast<double>(vb.size.width) - tw * scale) * 0.5;
