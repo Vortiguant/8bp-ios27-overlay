@@ -11,7 +11,7 @@ permissions:
 jobs:
   host-tests:
     name: host-tests (AimGeometry C++20)
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Compile and run AimGeometry tests
@@ -22,7 +22,7 @@ jobs:
 
   ios-build:
     name: ios-build (GameTools.dylib + libloader shim)
-    runs-on: macos-15
+    runs-on: macos-15-intel
     needs: host-tests
     steps:
       - uses: actions/checkout@v4

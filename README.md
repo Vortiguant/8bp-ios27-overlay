@@ -12,7 +12,7 @@ Read `PLAN.md` (v2) and `ROADMAP.md` (v2) first. Evidence lives in `research/`.
 | `tracka/` | Track A — external CV assistant (PC-side, zero footprint on phone) | runnable on file source |
 | `dylib/` | Track B — in-app dylib (`Probe.mm`, `Overlay.mm`, `VersionFence.mm`, `AimGeometry.h`, `Offsets.h`, forwarding shim, `build.sh`, README) | C++ host-tested; ObjC++ needs CI compile |
 | `tools/` | `gen_offsets.py`, `pack_ipa.py`, `verify_ipa.py`, `sign_ipa.py`, tests, README | tested on the real IPA |
-| `.github/workflows/build.yml` | macOS CI: host tests + iOS dylib + shim artifacts | not yet pushed |
+| `.github/workflows/build.yml` | macOS CI: host tests + iOS dylib + shim artifacts | GitHub Actions |
 
 ## Quick start
 

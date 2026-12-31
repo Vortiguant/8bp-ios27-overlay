@@ -45,7 +45,7 @@ Outputs in `<dist>/`:
 - `sha256sums.txt` — SHA-256 of both binaries; commit the file produced by the release build, or
   regenerate locally with `shasum -a 256 GameTools.dylib libloader`.
 
-CI: `.github/workflows/build.yml` runs `host-tests` (macos-15) and `ios-build` (macos-15, after
+CI: `.github/workflows/build.yml` runs `host-tests` (macos-15-intel) and `ios-build` (macos-15-intel, after
 `tools/gen_offsets.py --check`, runs `build.sh` and uploads the three artifacts). No secrets are
 used in CI; signing is a separate local step.
 
